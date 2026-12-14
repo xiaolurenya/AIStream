@@ -1,0 +1,1088 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{SITE_NAME}} · 后台管理</title>
+<!-- 国内访问 fonts.googleapis.com 会长时间阻塞加载，已移除改用系统字体 -->
+<link rel="stylesheet" href="style.css">
+<style>
+.admin{max-width:1080px;margin:0 auto;padding:24px 20px 60px}
+.tabs{display:flex;gap:16px;flex-wrap:wrap;margin:18px 0;align-items:flex-start}
+.tab-group{display:flex;flex-direction:column;gap:6px}
+.tg-cap{font-size:10px;letter-spacing:2px;color:var(--muted);opacity:.75;padding-left:7px;white-space:nowrap}
+.tg-chips{display:flex;gap:8px;flex-wrap:wrap}
+.tabs .chip{cursor:pointer;user-select:none;padding:9px 16px;border-radius:999px;border:1px solid var(--line);background:rgba(24,26,52,.45);color:var(--muted);font-size:13px;transition:.15s}
+.tabs .chip:hover{color:var(--txt);border-color:rgba(0,229,255,.5);box-shadow:0 0 10px rgba(0,229,255,.25)}
+.tabs .chip.active{background:linear-gradient(90deg,rgba(0,229,255,.25),rgba(177,107,255,.25));border-color:var(--cyan);color:#fff}
+/* 上游解析线路 / 上游采集线路：多列紧凑卡片（原全宽竖排太长） */
+#upLines,#upCollectLines{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px;margin-top:10px}
+#upLines .u,#upCollectLines .u{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;min-width:0;padding:8px 10px;border-radius:10px;background:rgba(24,26,52,.45);border:1px solid var(--line);font-size:12px}
+#upLines .u .lab,#upCollectLines .u .lab{flex:0 0 auto;max-width:100%;font-weight:600;color:var(--cyan)}
+#upLines .u .typ,#upCollectLines .u .typ{flex:0 0 auto;font-size:10px;padding:2px 7px;border-radius:20px;border:1px solid rgba(0,229,255,.5);color:var(--cyan)}
+#upLines .u .typ.cj,#upCollectLines .u .typ.cj{border-color:rgba(177,107,255,.5);color:var(--purple)}
+/* 地址独占第二行，完整可读可复制，不再被按钮挤压成一条竖线 */
+#upLines .u .uurl,#upCollectLines .u .uurl{flex:1 1 100%;order:99;color:var(--muted);font-size:11px;word-break:break-all;white-space:normal}
+#upLines .u .mini,#upCollectLines .u .mini{flex:0 0 auto;cursor:pointer;user-select:none;padding:3px 10px;border-radius:8px;border:1px solid var(--line);background:rgba(255,77,216,.12);color:#ffd9f3;font-size:11px}
+#upLines .u .mini:first-of-type,#upCollectLines .u .mini:first-of-type{margin-left:auto}
+#upLines .u.blocked,#upCollectLines .u.blocked{opacity:.6;border-color:rgba(255,77,216,.45);background:rgba(255,77,216,.06)}
+#upLines .u.blocked .lab,#upCollectLines .u.blocked .lab{color:#ff6b8a;text-decoration:line-through}
+/* 折叠：超出 N 条先隐藏，点「显示更多」展开 */
+#upLines .u.hid,#upCollectLines .u.hid{display:none}
+.up-more{margin-top:10px}
+.up-more .btn{padding:7px 16px}
+/* 删除按钮用警示红，与粉色的「拉黑」区分开 */
+#upCollectLines .u .mini[data-act="del"]{border-color:rgba(255,107,138,.55);background:rgba(255,107,138,.12);color:#ff6b8a}
+#upCollectLines .u .mini[data-act="del"]:hover{background:rgba(255,107,138,.22)}
+.panel{display:none;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px;margin-top:14px}
+.panel.active{display:block}
+.field{margin-bottom:16px}
+/* v63b：「其他设置」的文案输入框也走暗色（它们不在 .field 容器里，上面那条选择器罩不到） */
+#miscBox input{width:100%;background:rgba(5,6,10,.5);border:1px solid var(--line);color:var(--txt);
+  padding:9px 12px;border-radius:10px;outline:none;font-family:inherit;font-size:13px}
+#miscBox input:focus{border-color:var(--cyan);box-shadow:var(--glow)}
+#miscBox input::placeholder{color:rgba(150,168,196,.55)}
+.field label{display:block;font-size:13px;color:var(--muted);margin-bottom:6px}
+.field input,.field textarea,.field select{width:100%;background:rgba(5,6,10,.5);border:1px solid var(--line);color:var(--txt);padding:10px 12px;border-radius:10px;outline:none;font-family:inherit}
+.field textarea{min-height:90px;resize:vertical}
+.row2{display:flex;gap:12px}.row2>*{flex:1}
+table{width:100%;border-collapse:collapse;margin-top:12px;font-size:13px}
+th,td{text-align:left;padding:10px;border-bottom:1px solid var(--line)}
+th{color:var(--muted);font-weight:600}
+/* v1.5.33：会员等级行「访问权限」文字太长时，表格被撑开、各列换行高度不一致，
+   「去广告 / 含IPTV」徽章与等级、名称上下错位（用户实拍）。
+   固定列宽 + 单元格垂直居中 + 徽章不换行 + 权限列单行省略，任何勾选数量都不串位。 */
+#vipTable{table-layout:fixed}
+#vipTable th,#vipTable td{vertical-align:middle;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#vipTable th:nth-child(1),#vipTable td:nth-child(1){width:64px}
+#vipTable th:nth-child(2),#vipTable td:nth-child(2){width:120px}
+#vipTable th:nth-child(3),#vipTable td:nth-child(3){width:86px}
+#vipTable th:nth-child(4),#vipTable td:nth-child(4){width:86px}
+#vipTable th:nth-child(6),#vipTable td:nth-child(6){width:86px}
+#vipTable th:nth-child(7),#vipTable td:nth-child(7){width:98px}
+#vipTable th:nth-child(8),#vipTable td:nth-child(8){width:150px}
+#vipTable td.vp-perm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:help}
+#vipTable .tag{display:inline-block;white-space:nowrap;padding:2px 7px;line-height:1.5}
+#vipTable .vp-ops{display:flex;gap:6px;white-space:nowrap}
+#vipTable .vp-ops .btn{padding:5px 9px;font-size:12px}
+.tag{font-size:11px;padding:2px 8px;border-radius:20px;border:1px solid var(--line);color:var(--cyan)}
+.stat{display:flex;gap:16px;flex-wrap:wrap}
+.stat .b{flex:1;min-width:160px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
+.stat .b .n{font-size:26px;font-weight:800;color:var(--cyan)}
+.stat .b .l{color:var(--muted);font-size:12px;margin-top:4px}
+.switch{position:relative;width:46px;height:24px;display:inline-block}
+.switch input{display:none}
+.slider{position:absolute;inset:0;background:#233; border-radius:20px;transition:.2s;cursor:pointer}
+.slider::before{content:"";position:absolute;width:18px;height:18px;left:3px;top:3px;background:#9ab;border-radius:50%;transition:.2s}
+.switch input:checked+.slider{background:linear-gradient(90deg,var(--cyan),var(--purple))}
+.switch input:checked+.slider::before{transform:translateX(22px);background:#04121a}
+/* 改密弹窗 */
+#pwModal{position:fixed;inset:0;z-index:200;display:none;place-items:center;background:rgba(3,4,8,.82);backdrop-filter:blur(6px)}
+#pwModal .box{width:360px;max-width:90vw;padding:24px;border-radius:16px;background:var(--panel);border:1px solid var(--cyan);box-shadow:var(--glow)}
+#pwModal h3{color:var(--cyan);margin-bottom:14px;font-size:17px}
+#pwModal .row2{margin-top:12px}
+#permModal{position:fixed;inset:0;z-index:200;display:none;place-items:center;background:rgba(3,4,8,.82);backdrop-filter:blur(6px)}
+#permModal .box{width:430px;max-width:90vw;padding:24px;border-radius:16px;background:var(--panel);border:1px solid var(--cyan);box-shadow:var(--glow)}
+#permModal h3{color:var(--cyan);margin-bottom:14px;font-size:17px}
+#permModal label.pv{display:inline-flex;align-items:center;gap:6px;font-size:13px;background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:10px;padding:7px 12px;cursor:pointer;white-space:nowrap}
+#permModal label.pv input{accent-color:var(--cyan)}
+#regPermBoxes label.pv{display:inline-flex;align-items:center;gap:6px;font-size:13px;background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:10px;padding:7px 12px;cursor:pointer;white-space:nowrap}
+#regPermBoxes label.pv input{accent-color:var(--cyan)}
+#vipPermBoxes label.pv{display:inline-flex;align-items:center;gap:6px;font-size:13px;background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:10px;padding:7px 12px;cursor:pointer;white-space:nowrap}
+#vipPermBoxes label.pv input{accent-color:var(--cyan)}
+/* IPTV 源表格行内输入框：跟主题同色（原来白底刺眼），加高好点 */
+#iSrcTable input[data-f]{background:var(--panel);border:1px solid var(--line);color:var(--txt);border-radius:9px;
+  padding:0 12px;font-size:13px;height:40px;width:100%;box-sizing:border-box;transition:.15s}
+#iSrcTable input[data-f]:focus{border-color:var(--cyan);box-shadow:var(--glow);outline:none}
+#iSrcTable input[data-f="name"]{max-width:170px}
+#iSrcTable input[type="checkbox"]{width:auto;accent-color:var(--cyan);cursor:pointer}
+#iSrcTable td:last-child{white-space:nowrap}
+#iPermTable input[type="checkbox"]{width:auto;accent-color:var(--cyan);cursor:pointer}
+#iPermTable td{text-align:center}
+#iPermTable td:first-child,#iPermTable th:first-child{text-align:left}
+#permModal .row2{margin-top:16px}
+#vipModal,#ptsModal{position:fixed;inset:0;z-index:200;display:none;place-items:center;background:rgba(3,4,8,.82);backdrop-filter:blur(6px)}
+#vipModal .box,#ptsModal .box{padding:24px;border-radius:16px;background:var(--panel);border:1px solid var(--cyan);box-shadow:var(--glow)}
+#vipModal h3,#ptsModal h3{color:var(--cyan);margin-bottom:14px;font-size:17px}
+#vipModal .row2,#ptsModal .row2{margin-top:16px}
+#vipModal select,#ptsModal input{width:100%;background:rgba(5,6,10,.5);border:1px solid var(--line);color:var(--txt);padding:10px 12px;border-radius:10px;outline:none;font-family:inherit}
+.up-list{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.up-list .u{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:9px 12px;background:rgba(5,6,10,.5);border:1px solid var(--line);border-radius:10px;font-size:13px}
+.up-list .u .lab{color:var(--txt)}
+.up-list .u .uurl{color:var(--muted);font-size:11px;flex:1;min-width:0;margin:0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+</style>
+</head>
+<body>
+<header>
+  <div class="hrow">
+    <div class="logo">{{SITE_NAME}}<small>ADMIN</small></div>
+    <div class="user"><span id="uName" style="font-size:13px"></span>
+      <button class="btn" onclick="location.href='index.html'">前台</button>
+      <button class="btn" id="logout">退出</button></div>
+  </div>
+</header>
+
+<div class="admin">
+  <div id="gateAdmin" style="text-align:center;padding:60px">
+    <div class="logo" style="font-size:24px;margin-bottom:10px">管理员登录</div>
+    <div style="max-width:300px;margin:0 auto">
+      <input id="aUser" placeholder="用户名" style="width:100%;margin-bottom:10px;background:var(--panel);border:1px solid var(--line);color:var(--txt);padding:12px;border-radius:10px">
+      <input id="aPass" type="password" placeholder="密码" style="width:100%;margin-bottom:10px;background:var(--panel);border:1px solid var(--line);color:var(--txt);padding:12px;border-radius:10px">
+      <button class="btn primary" id="aLogin" style="width:100%">登录后台</button>
+      <div class="err" id="aErr" style="color:#ff6b8a;font-size:12px;margin-top:8px"></div>
+    </div>
+  </div>
+
+  <div id="adminMain" class="hidden">
+    <div class="tabs">
+      <div class="tab-group">
+        <span class="tg-cap">总览</span>
+        <div class="tg-chips">
+          <div class="chip active" data-t="overview">概览</div>
+          <div class="chip" data-t="logs">系统日志</div>
+        </div>
+      </div>
+      <div class="tab-group">
+        <span class="tg-cap">站点与内容</span>
+        <div class="tg-chips">
+          <div class="chip" data-t="home">首页配置</div>
+          <div class="chip" data-t="parse">解析地址</div>
+          <div class="chip" data-t="upstream">上游接入</div>
+          <div class="chip" data-t="collect">采集站</div>
+          <div class="chip" data-t="official">官方视频接口</div>
+          <div class="chip" data-t="iptv">IPTV 直播</div>
+          <div class="chip" data-t="sportslive">体育直播</div>
+          <div class="chip" data-t="preview">新片预告</div>
+          <div class="chip" data-t="apptv">TV 版 App</div>
+          <div class="chip" data-t="misc">其他设置</div>
+        </div>
+      </div>
+      <div class="tab-group">
+        <span class="tg-cap">广告与播放</span>
+        <div class="tg-chips">
+          <div class="chip" data-t="adfilter">广告过滤</div>
+          <div class="chip" data-t="ads">广告联盟</div>
+        </div>
+      </div>
+      <div class="tab-group">
+        <span class="tg-cap">用户与运营</span>
+        <div class="tg-chips">
+          <div class="chip" data-t="users">用户管理</div>
+          <div class="chip" data-t="points">积分会员</div>
+        </div>
+      </div>
+      <div class="tab-group">
+        <span class="tg-cap">消息通知</span>
+        <div class="tg-chips">
+          <div class="chip" data-t="broadcast">广播推送</div>
+          <div class="chip" data-t="announce">公告弹窗</div>
+        </div>
+      </div>
+      <div class="tab-group">
+        <span class="tg-cap">账号</span>
+        <div class="tg-chips">
+          <div class="chip" data-t="pwd">修改密码</div>
+          <div class="chip" data-t="license">授权管理</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel active" id="p-overview">
+      <div class="stat" id="stats"></div>
+      <div id="verBox" style="margin-top:14px;font-size:13px;color:var(--muted);line-height:1.7"></div>
+      <p style="color:var(--muted);font-size:13px;margin-top:14px">提示：默认管理员 admin / admin123，请尽快在「修改密码」中修改，并在「用户管理」中按需新增管理员。</p>
+      <div style="margin-top:18px;padding:16px 18px;background:var(--card,#151b28);border:1px solid rgba(0,229,255,.3);border-radius:14px">
+        <div style="font-size:14px;font-weight:700;color:var(--cyan,#00e5ff);margin-bottom:6px">🗄️ 数据备份 / 恢复</div>
+        <p style="color:var(--muted);font-size:12px;line-height:1.6;margin:0 0 12px">导出全量配置与用户核心数据（config / users / history / fav / reserve / logs），自动压缩为 .tar.gz。导入仅接受压缩包，后台自动解压并覆盖，<b>无需重启容器</b>，刷新页面即生效。</p>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+          <button class="btn primary" id="cfgExport">⬇️ 导出配置（全量）</button>
+          <button class="btn" id="cfgImportBtn">⬆️ 导入配置</button>
+          <input type="file" id="cfgImportFile" accept=".tar.gz,.tgz,.tar,.zip" class="hidden">
+          <span id="cfgImportMsg" style="font-size:12px;color:#9fb1c7"></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel" id="p-broadcast">
+      <div class="field"><label>启用广播推送（独立开关）</label>
+        <label class="switch"><input type="checkbox" id="bEn"><span class="slider"></span></label></div>
+      <div class="field"><label>标题</label><input id="bTitle" placeholder="例如：系统维护通知"></div>
+      <div class="field"><label>内容</label><textarea id="bContent" placeholder="推送内容，在线用户即时收到，并按下方设置连续推送"></textarea></div>
+      <div class="field row2">
+        <div style="flex:1"><label>连续推送次数（1-50）</label><input id="bCount" type="number" min="1" max="50" value="1"></div>
+        <div style="flex:1"><label>推送间隔</label><div style="display:flex;gap:8px;align-items:center">
+          <input id="bInterval" type="number" min="1" max="1440" value="1" style="flex:1 1 0;min-width:0;width:auto">
+          <select id="bUnit" style="flex:0 0 92px;width:92px"><option value="s">秒</option><option value="m">分</option><option value="h" selected>时</option></select>
+        </div></div>
+      </div>
+      <p style="color:var(--muted);font-size:12px;line-height:1.6">按上方「启用广播推送」开关保存生效：开启后服务端按「次数 × 间隔」周期性推送，即便用户刷新也会持续弹出，达到连续提醒；关闭开关并保存、或点「停止推送」即停。推送样式为醒目横幅（右下方大卡片，可在播放页也显示）。</p>
+      <button class="btn primary" id="bSave">保存广播设置</button>
+      <button class="btn" id="bStop" style="margin-left:10px">停止推送</button>
+    </div>
+
+    <div class="panel" id="p-announce">
+      <div class="field"><label>启用公告弹窗</label>
+        <label class="switch"><input type="checkbox" id="aEn"><span class="slider"></span></label></div>
+      <div class="field"><label>类型</label>
+        <select id="aMode">
+          <option value="normal">普通公告（可关闭）</option>
+          <option value="maintenance">维护公告（强制 · 前台无法关闭 · 刷新也弹）</option>
+        </select></div>
+      <div class="field"><label>标题</label><input id="aTitle" placeholder="公告标题"></div>
+      <div class="field"><label>内容</label><textarea id="aContent" placeholder="弹窗正文"></textarea></div>
+      <button class="btn primary" id="aSave">保存公告</button>
+      <button class="btn" id="aPush" style="margin-left:10px">保存并立即弹窗</button>
+    </div>
+
+    <div class="panel" id="p-home">
+      <div class="field"><label>站点名称（同时改浏览器标题与登录页）</label><input id="hName"></div>
+      <div class="field row2">
+        <div style="flex:1"><label>浏览器标签页标题（留空默认「站名 · AI」）</label><input id="hPageTitle"></div>
+        <div style="flex:1"><label>登录页副标语（留空默认）</label><input id="hGateSub" placeholder="AI 智能影视聚合 · 请登录后观看"></div>
+      </div>
+      <div class="field"><label>首页大标题（独立文字，留空则显示站名）</label><input id="hHeroTitle" placeholder="例如：海量好剧 · 随点随看"></div>
+      <div class="field"><label>首页副标题（留空保持默认）</label><input id="hHeroSub" placeholder="海量资源 · 一键即播 · 全站免费"></div>
+      <div class="field"><label>内容地区（首页推荐 / 本周追剧 / 热门 的 TMDB 拉取地区，默认 CN 国内）</label>
+        <select id="hRegion">
+          <option value="CN">中国大陆 CN（国内热门）</option>
+          <option value="TW">台湾 TW</option>
+          <option value="HK">香港 HK</option>
+          <option value="US">美国 US</option>
+          <option value="">全球（不分地区）</option>
+        </select></div>
+      <!-- v1.5.48：TMDB 反代基址。国内直连 api.themoviedb.org 常不通，
+           站长可填自建反代（如 https://tmdb.example.com/3），留空用官方。 -->
+      <div class="field"><label>TMDB 反代地址（API 基址，留空用官方 <code>api.themoviedb.org/3</code>）</label>
+        <input id="hTmdbApi" placeholder="例如：https://tmdb.example.com/3">
+        <div style="color:var(--muted);font-size:12px;margin-top:5px">填你自建的反代服务完整路径（以 <code>/3</code> 结尾）。也可用容器环境变量 <code>TMDB_API_BASE</code> 设置。改完点下面「保存首页配置」生效。</div></div>
+      <div class="field"><label>TMDB 图片反代（可选，留空用官方 <code>image.tmdb.org/t/p</code>）</label>
+        <input id="hTmdbImg" placeholder="例如：https://tmdb.example.com/t/p">
+        <div style="color:var(--muted);font-size:12px;margin-top:5px">海报/剧照域名走反代时用；也可用环境变量 <code>TMDB_IMG_BASE</code>。</div></div>
+      <div class="field row2">
+        <div style="width:140px"><label>大标题字号(px，留空默认)</label><input id="hHeroTSize" type="number" min="20" max="120" step="1"></div>
+        <div style="width:160px"><label>大标题颜色(留空默认)</label><input id="hHeroTColor" placeholder="#7ee7ff"></div>
+        <div style="width:140px"><label>副标题字号(px，留空默认)</label><input id="hHeroSSize" type="number" min="10" max="40" step="1"></div>
+        <div style="width:160px"><label>副标题颜色(留空默认)</label><input id="hHeroSColor" placeholder="#9fb3c8"></div>
+      </div>
+      <div class="field"><label>首页提示文字</label><textarea id="hTip"></textarea></div>
+      <div class="field"><label>自动跳过片头片尾（开启=播放时自动跳过；关闭=手动点胶囊跳过；两种模式都会弹窗提示）<span style="color:var(--muted)"> · 受下方「跳过片头/片尾」权限控制，无权限的普通用户胶囊显示为金色「会员专享」引导</span></label>
+        <label class="switch"><input type="checkbox" id="tAutoSkip"><span class="slider"></span></label></div>
+      <div class="field"><label>防上当友情提示（播放页）</label>
+        <label class="switch"><input type="checkbox" id="tScam"><span class="slider"></span></label></div>
+      <div class="field"><label>防上当提示文字</label><textarea id="tScamText"></textarea></div>
+      <div class="field"><div style="display:flex;gap:12px">
+        <div style="flex:1"><label>滚动速度（秒/圈，越小越快）</label><input id="tScamSpeed" type="number" min="5" max="180" step="1" value="15"></div>
+        <div style="width:110px"><label>文字大小(px)</label><input id="tScamSize" type="number" min="10" max="40" step="1" value="13"></div>
+        <div style="width:150px"><label>文字颜色</label><input id="tScamColor" type="color" style="width:100%;height:42px;padding:4px;cursor:pointer" value="#ffd9f3"></div>
+      </div></div>
+      <div class="field"><div style="display:flex;gap:12px">
+        <div style="flex:1"><label>出现位置（%，100=从右侧进入，0=左边缘出现）</label><input id="tScamFrom" type="number" min="-200" max="200" step="5" value="100"></div>
+        <div style="flex:1"><label>消失位置（%，-100=完全滚出左侧，0=停在左边缘）</label><input id="tScamTo" type="number" min="-200" max="200" step="5" value="-100"></div>
+      </div></div>
+
+      <div class="field">
+        <label>首页栏目管理（可自由增删 / 排序，TMDB 榜单与采集站混排）
+          <span id="colCount" style="color:var(--cyan);font-weight:400"></span>
+          <span style="color:var(--muted);font-weight:400"> · 栏目数量无上限，全部显示；新增采集站会自动排到列表末尾</span>
+        </label>
+        <div id="colList" style="display:flex;flex-direction:column;gap:8px"></div>
+        <div class="row2" style="margin-top:10px;align-items:flex-end">
+          <div><label style="margin-bottom:6px">类型</label>
+            <select id="colType"><option value="tmdb">TMDB 榜单</option><option value="collect">采集站最新</option><option value="official">官方视频</option></select></div>
+          <div><label style="margin-bottom:6px">来源</label><select id="colKey"></select></div>
+        </div>
+        <input id="colLabel" placeholder="栏目显示名（留空则自动命名）" style="margin-top:10px">
+        <button class="btn primary" id="colAdd" style="margin-top:10px">＋ 添加栏目</button>
+      </div>
+      <button class="btn" id="hSave" style="margin-top:6px">保存首页配置</button>
+    </div>
+
+    <div class="panel" id="p-parse">
+      <div class="field row2">
+        <div><label>名称</label><input id="pName" placeholder="例如：解析线路1"></div>
+        <div><label>解析地址(支持 {url} 占位或自动追加)</label><input id="pUrl" placeholder="https://jx.example.com/?url="></div>
+      </div>
+      <button class="btn primary" id="pAdd">添加解析地址</button>
+      <div style="color:var(--muted);font-size:12px;margin:10px 0 4px">用 ↑ ↓ 调整顺序：排在第 1 条的解析地址是官源播放的默认线路，也是自动换线的优先顺序。</div>
+      <table id="pTable"><thead><tr><th>名称</th><th>地址</th><th>操作（↑↓ 排序）</th></tr></thead><tbody></tbody></table>
+
+      <div class="field" style="border-top:1px dashed var(--line);padding-top:18px;margin-top:22px">
+        <label>上游解析地址线路（自动获取，已并入上方解析列表并应用于播放）</label>
+        <div style="color:var(--muted);font-size:12px;margin:-4px 0 8px">同样支持 ↑ ↓ 排序，顺序会持久化；拉黑的线路播放时自动跳过。</div>
+        <div id="upLines" class="up-list"><div class="muted" style="font-size:13px">—</div></div>
+        <button class="btn" id="upSync" style="margin-top:12px">重新获取并添加</button>
+        <span id="upSyncR" style="font-size:13px;color:var(--muted);margin-left:10px"></span>
+        <!-- v34：自动同步（ticket 被上游轮换时服务端定时重新拉取并保存） -->
+        <div style="border-top:1px dashed var(--line);margin-top:16px;padding-top:14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+          <label style="display:flex;align-items:center;gap:6px;font-size:13px;color:var(--txt);cursor:pointer;margin:0">
+            <input type="checkbox" id="upAutoEn" style="width:auto">自动同步（ticket 被上游轮换时自动更新并保存）
+          </label>
+          <select id="upAutoIv" style="width:auto;background:rgba(5,6,10,.5);border:1px solid var(--line);color:var(--txt);padding:7px 10px;border-radius:9px;outline:none;font-family:inherit">
+            <option value="30">每 30 分钟</option>
+            <option value="60">每 1 小时</option>
+            <option value="180">每 3 小时</option>
+            <option value="360">每 6 小时</option>
+            <option value="720">每 12 小时</option>
+          </select>
+          <button class="btn" id="upAutoSave" style="padding:7px 16px">保存并立即检测</button>
+          <span id="upAutoR" style="font-size:12px;color:var(--muted)"></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel" id="p-upstream">
+      <h3 style="margin-bottom:6px;font-size:17px">上游接入</h3>
+      <div style="color:var(--muted);font-size:12px;line-height:1.7;margin-bottom:16px">
+        站点的影片数据、播放线路、解析地址全部来自上游接口。上游地址 / 密钥 / Cookie 失效后，在这里直接换成自己申请的新值即可，保存后立即生效，无需改代码、无需重启。
+      </div>
+      <div class="field">
+        <label>上游 API 地址（主地址，结尾不要带 /）</label>
+        <input id="upApiBase" placeholder="https://your-upstream.example.com">
+      </div>
+      <div class="field row2">
+        <div><label>上游 API 密钥（HMAC Key）</label><input id="upApiKey" placeholder="上游发放的密钥，留空表示上游不校验"></div>
+        <div><label>上游 Cookie（可选，上游要求登录时粘贴）</label><input id="upApiCookie" placeholder="a=1; b=2"></div>
+      </div>
+      <div class="field">
+        <label>备用镜像地址（多行，主地址不通时按顺序自动重试）</label>
+        <textarea id="upApiMirrors" placeholder="https://mirror1.example.com&#10;https://mirror2.example.com"></textarea>
+      </div>
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+        <button class="btn primary" id="upApiSave">保存上游接入</button>
+        <button class="btn" id="upApiTest">测试连通性</button>
+        <span id="upApiR" style="font-size:13px;color:var(--muted)"></span>
+      </div>
+      <div class="field" style="border-top:1px dashed var(--line);padding-top:16px;margin-top:20px">
+        <label>换上游的正确顺序</label>
+        <div style="color:var(--muted);font-size:12px;line-height:1.8">
+          ① 向上游申请 → 拿到 <b>API 地址 + 密钥</b>（有的还要 Cookie）→ ② 填进上面并保存 → ③ 点「测试连通性」看到「连通」→
+          ④ 回到「解析地址」页点「重新获取并添加」刷新解析线路 → ⑤ 到「采集站」页点「自动获取上游采集地址」→ 完成。<br>
+          仅供自用：这里的值只存在你自己的 <b>config.json</b> 里，不会上传到任何地方。
+        </div>
+      </div>
+    </div>
+
+
+    <div class="panel" id="p-collect">
+      <div class="field row2">
+        <div><label>名称</label><input id="cName" placeholder="例如：资源站A"></div>
+        <div><label>API 地址(苹果CMS根域名)</label><input id="cApi" placeholder="https://api.example.com"></div>
+      </div>
+      <button class="btn primary" id="cAdd">添加采集站</button>
+      <button class="btn" id="cTest" style="margin-left:10px">测试连通性</button>
+      <span id="cTestR" style="font-size:13px;color:var(--muted)"></span>
+      <div style="color:var(--muted);font-size:12px;margin:10px 0 4px">用 ↑ ↓ 调整顺序：影响后台列表、搜索/换源优先级，以及首页自动补出的站点栏目顺序。</div>
+      <table id="cTable"><thead><tr><th>名称</th><th>API</th><th>操作（↑↓ 排序）</th></tr></thead><tbody></tbody></table>
+      <!-- v1.5.27c：每个采集站的栏目分类自动获取，前台首页在站点标题后横向展示 -->
+      <div class="field" style="border-top:1px dashed var(--line);padding-top:16px;margin-top:18px">
+        <label>栏目分类（自动获取）</label>
+        <div style="color:var(--muted);font-size:12px;line-height:1.7;margin-bottom:10px">
+          添加采集站后服务端会自动向该站拉取苹果CMS 分类（电影 / 电视剧 / 综艺 …），缓存 6 小时并持久化；
+          首页对应站点标题后会横向显示这些分类，点击即可切换到该分类的内容。站方临时不通时可点右侧按钮重试。
+        </div>
+        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+          <button class="btn" id="cCatsRefresh">🔄 刷新栏目分类</button>
+          <span id="cCatsR" style="font-size:12px;color:var(--muted)">读取中…</span>
+        </div>
+      </div>
+
+      <!-- v1.5.11 线路显示名自定义：把「厂长 · changzhangm3u8」这类长名改成好记的短名 -->
+      <div class="field" style="border-top:1px dashed var(--line);padding-top:18px;margin-top:22px">
+        <label>线路显示名自定义（播放页 / 换源面板显示的线路名称）</label>
+        <div style="color:var(--muted);font-size:12px;line-height:1.7;margin-bottom:8px">
+          每行一条，格式：<code>站名|线路原名=显示名</code>（只改这一个站的这条线路）或 <code>线路原名=显示名</code>（所有站里同名线路都改）。<br>
+          例：<code>厂长|changzhangm3u8=厂长高清</code>　<code>360zy=360资源</code>。不配置就显示默认的「站名 · 线路原名」。
+        </div>
+        <textarea id="lineAliasTxt" rows="5" placeholder="厂长|changzhangm3u8=厂长高清&#10;电影天堂|dyttm3u8=电影天堂高清&#10;360zy=360资源" style="width:100%;font-family:monospace;font-size:12.5px"></textarea>
+        <div style="margin-top:10px"><button class="btn primary" id="lineAliasSave">保存线路名称</button> <span id="lineAliasR" style="font-size:13px;color:var(--muted)"></span></div>
+      </div>
+
+      <div class="field" style="border-top:1px dashed var(--line);padding-top:18px;margin-top:22px">
+        <label>上游普通线路 · 采集资源档（上游同步得到，删掉的下次同步不会再回来）</label>
+        <div id="upCollectLines" class="up-list"><div class="muted" style="font-size:13px">—</div></div>
+        <div id="upCollectDeleted" style="margin-top:10px;font-size:12px;color:var(--muted);display:none"></div>
+      </div>
+
+      <div class="field" style="border-top:1px dashed var(--line);padding-top:18px;margin-top:22px">
+        <label>自动获取上游采集地址</label>
+        <div style="color:var(--muted);font-size:12px;line-height:1.7;margin-bottom:10px">
+          点下面按钮，服务端用当前「上游接入」的配置去上游拉一次资源站清单，逐条真实连通测试，通过的自动保存进上面的采集站列表（不通过的丢弃并列出原因）。
+        </div>
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+          <button class="btn primary" id="cAutoUp">自动获取上游采集地址并保存</button>
+          <label style="display:flex;align-items:center;gap:6px;font-size:13px;color:var(--txt);cursor:pointer;margin:0">
+            <input type="checkbox" id="cAutoOn" style="width:auto">每天自动获取一次
+          </label>
+          <button class="btn" id="cAutoSave" style="padding:7px 16px">保存</button>
+          <span id="cAutoR" style="font-size:13px;color:var(--muted)"></span>
+        </div>
+      </div>
+
+      <div class="field" style="border-top:1px dashed var(--line);padding-top:18px;margin-top:22px">
+        <label>批量导入采集地址（每行一条：名称|API地址；也支持粘贴 TVBox 配置源 JSON 或 .json 地址，自动抽取 MacCMS 站点）</label>
+        <textarea id="cImport" placeholder="资源站A|https://api.a.com&#10;https://api.b.com&#10;或粘贴 TVBox 源 JSON：{&quot;sites&quot;:[{&quot;name&quot;:&quot;xx&quot;,&quot;api&quot;:&quot;https://xx/api.php/provide/vod&quot;,&quot;type&quot;:0}]}"></textarea>
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px">
+          <button class="btn" id="cImportGo">导入</button>
+          <span id="cImportR" style="font-size:13px;color:var(--muted)"></span>
+        </div>
+      </div>
+
+      <div class="field" style="border-top:1px dashed var(--line);padding-top:18px;margin-top:22px">
+        <label>TV 端接入（电视遥控器输不了长令牌：用 5 位设备码，或绑定电视 IP 后统一填 <code id="tvShort"></code>）</label>
+        <div id="tvList" style="font-size:13px;margin-top:8px"></div>
+        <div style="margin-top:8px"><button class="btn" id="tvRefresh">刷新</button>
+          <span style="font-size:12px;color:var(--muted);margin-left:8px">权限改动实时生效，不用重配电视</span></div>
+      </div>
+    </div>
+
+    <div class="panel" id="p-official">
+      <div class="field">
+        <div class="row2">
+          <div><label>官源地址</label><input id="oPlayUrl" placeholder="粘贴官源播放页地址，例如 https://域名/vodplay/123-1-1.html"></div>
+          <div><label>片名（可选）</label><input id="oPlayTitle" placeholder="不填则自动抓取官源页面标题"></div>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px">
+          <button class="btn primary" id="oPlayBtn">▶ 播放</button>
+          <button class="btn" id="oVodSave">💾 保存到点播</button>
+          <span id="oPlayR" style="font-size:12.5px;color:var(--muted)">填写地址后自动套用「解析地址」播放；保存后显示在前台左侧「点播」</span>
+        </div>
+      </div>
+
+      <div class="field" style="border-top:1px dashed var(--line);padding-top:14px;margin-top:6px">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+          <label style="margin:0">前台显示「点播」入口</label>
+          <label class="switch" style="transform:scale(.9)"><input type="checkbox" id="oVodEn"><span class="slider"></span></label>
+          <span style="color:var(--muted);font-size:12px">开启后前台左侧「短剧」下方出现「点播」栏目，点击即可解析播放下方官源地址</span>
+        </div>
+        <table id="oVodTable" style="margin-top:12px"><thead><tr><th>片名</th><th>官源地址</th><th>操作</th></tr></thead><tbody></tbody></table>
+      </div>
+
+      <details style="margin-top:14px;border-top:1px dashed var(--line);padding-top:12px">
+        <summary style="cursor:pointer;color:var(--muted);font-size:13px">可选：官方视频目录（苹果CMS 采集地址）</summary>
+        <div style="margin-top:12px">
+          <div class="field row2">
+            <div><label>名称</label><input id="oName" placeholder="例如：官方视频库"></div>
+            <div><label>采集地址</label><input id="oApi" placeholder="https://域名/api.php/provide/vod"></div>
+          </div>
+          <button class="btn primary" id="oAdd">添加</button>
+          <button class="btn" id="oTest" style="margin-left:10px">测试连通性</button>
+          <span id="oTestR" style="font-size:13px;color:var(--muted)"></span>
+          <table id="oTable"><thead><tr><th>名称</th><th>API</th><th>操作</th></tr></thead><tbody></tbody></table>
+        </div>
+      </details>
+    </div>
+
+    <div class="panel" id="p-users">
+      <div class="field row2">
+        <div><label>用户名</label><input id="uNew" placeholder="新用户名"></div>
+        <div><label>密码</label><input id="uPw" placeholder="密码"></div>
+      </div>
+      <div class="field row2" style="border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:rgba(255,255,255,.02)">
+        <div style="width:100%;color:var(--cyan);font-size:13px;margin-bottom:6px">① 添加用户 <span style="color:var(--muted)">— 「角色」只决定新添加账号的身份，与下面的权限模板无关</span></div>
+        <div><label>角色</label><select id="uRole"><option value="user">普通用户</option><option value="admin">管理员</option></select></div>
+        <div style="display:flex;align-items:flex-end"><button class="btn primary" id="uAdd">添加用户</button></div>
+      </div>
+      <div class="field" style="border-top:1px dashed var(--line);padding-top:14px;margin-top:6px">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+          <label style="margin:0">开放前台注册</label>
+          <label class="switch" style="transform:scale(.9)"><input type="checkbox" id="regEn" checked><span class="slider"></span></label>
+          <span style="color:var(--muted);font-size:12px">关闭后登录页隐藏注册入口、接口直接拒绝</span>
+        </div>
+        <label style="margin-top:16px">② 新用户默认访问权限 <span style="color:var(--muted);font-size:12px;font-weight:400">— 全站只有这一份模板，注册用户和后台添加的普通用户都套用它；管理员账号不受任何权限限制（永远全开），不需要单独设置</span></label>
+        <div id="regPermBoxes" style="display:flex;flex-wrap:wrap;gap:10px 14px"></div>
+        <div style="display:flex;gap:12px;align-items:center;margin-top:14px;flex-wrap:wrap">
+          <button class="btn primary" id="regSave">保存注册设置</button>
+        <button class="btn" id="regApply" style="margin-left:10px">应用到现有普通用户</button>
+        <div id="regStat" style="margin-top:10px;font-size:13px"></div>
+        <span style="color:var(--muted);font-size:12px">已有用户不随模板变动；点「应用」才会把当前模板覆盖到全部普通用户</span>
+          <span style="color:var(--muted);font-size:12px">建议：IPTV 默认关闭，避免普通用户权限过高</span>
+        </div>
+      </div>
+      <table id="uTable"><thead><tr><th>用户名</th><th>角色</th><th>会员</th><th>积分</th><th>签到/邀请</th><th>栏目权限</th><th>创建时间</th><th>操作</th></tr></thead><tbody></tbody></table>
+      <div id="uPageBar" style="display:flex;justify-content:center;align-items:center;gap:12px;margin-top:16px"></div>
+    </div>
+
+    <div class="panel" id="p-pwd">
+      <h3 style="margin-bottom:16px;font-size:17px">修改我的密码</h3>
+      <div class="field"><label>当前密码</label><input id="myOld" type="password"></div>
+      <div class="field row2">
+        <div><label>新密码（至少 6 位）</label><input id="myNew" type="password"></div>
+        <div><label>确认新密码</label><input id="myNew2" type="password"></div>
+      </div>
+      <button class="btn primary" id="myPwSave">保存修改</button>
+    </div>
+
+    <div class="panel" id="p-misc">
+      <h3 style="margin-bottom:6px;font-size:17px">其他设置</h3>
+      <p style="color:var(--muted);font-size:12.5px;margin-bottom:16px">播放器加载等待框（转圈那张卡）里的全部文字都能改；留空即恢复默认文案。</p>
+      <div class="field row2">
+        <div><label>「继续发现」轮播间隔（秒）</label><input id="miscRotMs" type="number" min="3" max="120" step="1" placeholder="10"></div>
+        <div><label>说明</label><div style="color:var(--muted);font-size:12px;line-height:1.7">播放页右侧「简介」与「继续发现」每隔这么多秒自动切换一次；鼠标悬停暂停、移开继续（手机端本来就不轮播）。</div></div>
+      </div>
+      <div id="miscBox"></div>
+      <div style="display:flex;gap:12px;align-items:center;margin-top:16px;flex-wrap:wrap">
+        <button class="btn primary" id="miscSave">保存</button>
+        <button class="btn" id="miscReset">恢复默认文案</button>
+        <span id="miscStat" style="font-size:13px"></span>
+      </div>
+    </div>
+
+    <div class="panel" id="p-license">
+      <h3 style="margin-bottom:14px;font-size:17px">授权管理</h3>
+      <div id="licState" style="border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:16px;font-size:13px"></div>
+      <div class="field">
+        <label>本机机器码 <span style="color:var(--muted);font-weight:400">— 发给站长换授权码，一机一码</span></label>
+        <div style="display:flex;gap:8px;align-items:center">
+          <code id="licMid" style="flex:1;padding:9px 12px;border-radius:9px;background:rgba(120,180,255,.07);border:1px solid var(--line);color:var(--cyan);font-size:14px;letter-spacing:1px;word-break:break-all">读取中…</code>
+          <button class="btn" id="licCopy">复制</button>
+        </div>
+      </div>
+      <div class="field" style="border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:rgba(255,255,255,.02)">
+        <div style="width:100%;color:var(--cyan);font-size:13px;margin-bottom:8px">① 激活本站</div>
+        <label>授权码</label>
+        <textarea id="licCode" rows="2" placeholder="粘贴 AIST-… 开头的授权码" style="width:100%;margin-bottom:10px;background:rgba(5,6,10,.5);border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:10px 12px;font-size:12px;font-family:ui-monospace,Menlo,Consolas,monospace;resize:vertical;outline:none"></textarea>
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+          <button class="btn primary" id="licActivate">激活</button>
+          <button class="btn" id="licClear">解除激活</button>
+          <span id="licStat" style="font-size:13px"></span>
+        </div>
+      </div>
+      <div id="licIssuedBox" class="field" style="border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:rgba(255,255,255,.02)">
+        <div style="width:100%;color:var(--cyan);font-size:13px;margin-bottom:8px">② 授权码台账 <span style="color:var(--muted);font-weight:400">— 签出去的每一个码：状态 / 停用 / 改时长 / 删除</span></div>
+        <div style="width:100%;font-size:12px;color:var(--muted);margin-bottom:10px;line-height:1.7">
+          停用只拦「还没激活」的码；对方已经激活的实例是离线校验，无法远程关停，只能让对方自行解除。<br>
+          「改时长」= 给同一台机器重签一个新码（签名里写死了到期时间，改不了旧码），旧码自动标记已换发。
+        </div>
+        <table id="licTable"><thead><tr>
+          <th>机器码</th><th>有效期</th><th>状态</th><th>签发时间</th><th>激活时间</th><th>备注</th><th>操作</th>
+        </tr></thead><tbody></tbody></table>
+        <div class="up-more" id="licMore" style="text-align:left"></div>
+        <div id="licNewOut" class="hidden" style="margin-top:10px">
+          <div style="font-size:12px;color:#7ee0a8;margin-bottom:6px" id="licNewTip"></div>
+          <textarea id="licNewCode" rows="3" readonly style="width:100%;background:rgba(5,6,10,.5);border:1px solid var(--line);color:#7ee0a8;border-radius:10px;padding:10px 12px;font-size:12px;font-family:ui-monospace,Menlo,Consolas,monospace;resize:vertical;outline:none"></textarea>
+          <button class="btn" id="licNewCopy" style="margin-top:8px">复制新授权码</button>
+        </div>
+      </div>
+
+      <div id="licGenBox" class="field" style="border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:rgba(255,255,255,.02)">
+        <div style="width:100%;color:var(--cyan);font-size:13px;margin-bottom:8px">③ 给别人签发授权码 <span style="color:var(--muted);font-weight:400">— 需要签发私钥，公开仓库版本没有私钥，签不了码</span></div>
+        <div class="field row2">
+          <div><label>对方机器码</label><input id="licGenMid" placeholder="16 位机器码"></div>
+          <!-- v73d：授权一律永久，不再提供期限档位 -->
+          <div><label>有效期</label><select id="licGenDays" disabled title="授权一律永久">
+            <option value="0">永久（无期限）</option>
+          </select></div>
+        </div>
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+          <button class="btn primary" id="licGen">生成授权码</button>
+          <span id="licGenStat" style="font-size:13px"></span>
+        </div>
+        <div id="licGenOut" class="hidden" style="margin-top:10px">
+          <textarea id="licGenCode" rows="3" readonly style="width:100%;background:rgba(5,6,10,.5);border:1px solid var(--line);color:#7ee0a8;border-radius:10px;padding:10px 12px;font-size:12px;font-family:ui-monospace,Menlo,Consolas,monospace;resize:vertical;outline:none"></textarea>
+          <button class="btn" id="licGenCopy" style="margin-top:8px">复制授权码</button>
+        </div>
+      </div>
+      <div id="licKeyBox" class="field" style="border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:rgba(255,255,255,.02)">
+        <div style="width:100%;color:var(--cyan);font-size:13px;margin-bottom:8px">④ 签发私钥 <span style="color:var(--muted);font-weight:400">— 只有站长这台机器需要配；丢了就再也签不出新码，请自行备份</span></div>
+        <div style="font-size:12.5px;color:var(--muted);margin-bottom:8px" id="licKeyTip"></div>
+        <textarea id="licKey" rows="4" placeholder="-----BEGIN PRIVATE KEY----- …" style="width:100%;margin-bottom:8px;background:rgba(5,6,10,.5);border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:10px 12px;font-size:11px;font-family:ui-monospace,Menlo,Consolas,monospace;resize:vertical;outline:none"></textarea>
+        <button class="btn" id="licKeySave">保存私钥</button>
+      </div>
+
+      <div id="licContactBox" class="field" style="border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:rgba(255,255,255,.02)">
+        <div style="width:100%;color:var(--cyan);font-size:13px;margin-bottom:8px">⑤ 前台「怎么拿到授权码」 <span style="color:var(--muted);font-weight:400">— 留空则用代码里内置的默认文案（server.js 的 LIC_CONTACT）</span></div>
+        <textarea id="licContact" rows="3" placeholder="例：微信 your_wechat&#10;QQ 123456&#10;邮箱 you@example.com&#10;说明：把机器码发我，我给你签一个永久码" style="width:100%;margin-bottom:8px;background:rgba(5,6,10,.5);border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:10px 12px;font-size:12px;resize:vertical;outline:none"></textarea>
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+          <button class="btn primary" id="licContactSave">保存联系方式</button>
+          <span id="licContactStat" style="font-size:13px"></span>
+        </div>
+        <div style="width:100%;color:var(--cyan);font-size:13px;margin:12px 0 8px">⑥ 站点地址（激活回执） <span style="color:var(--muted);font-weight:400">— 填你自己的访问地址，会嵌进签出的授权码：对方激活成功的瞬间自动向你上报「已激活+对方机器码」，台账里激活时间/状态才会实时更新。留空则不上报。</span></div>
+        <input id="licSiteUrl" placeholder="例：http://your-domain.com:8890（外网能访问到的地址，别人激活时要连得上它）" style="width:100%;margin-bottom:8px;background:rgba(5,6,10,.5);border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:10px 12px;font-size:12px;outline:none" />
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+          <button class="btn primary" id="licSiteUrlSave">保存站点地址</button>
+          <span id="licSiteUrlStat" style="font-size:13px"></span>
+        </div>
+        <div style="width:100%;color:var(--muted);font-size:12px;margin-top:8px;line-height:1.7">⚠️ 联系方式与站点地址都是「签码那一刻」嵌进码里的 —— 改了之后，<b>新签 / 换发</b>的码带新值；已经签出去的旧码用「换发」刷新（换发同样免费、永久）。</div>
+      </div>
+
+      <div id="licNoSignTip" class="field hidden" style="border:1px dashed var(--line);border-radius:12px;padding:12px 14px;font-size:12.5px;color:var(--muted);line-height:1.8">
+        本实例没有签发私钥，不是签发方 —— 上面的「授权码台账 / 签发授权码 / 签发私钥 / 前台联系方式」已隐藏。<br>
+        这些功能只有持有私钥的签发方（站长自己那台）才有，别人拿到源码也签不出授权码。
+      </div>
+    </div>
+
+    <div class="panel" id="p-logs">
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:6px">
+        <select id="logLevel" style="background:rgba(5,6,10,.5);border:1px solid var(--line);color:var(--txt);padding:8px 10px;border-radius:9px">
+          <option value="all">全部级别</option>
+          <option value="info">INFO</option>
+          <option value="warn">WARN</option>
+          <option value="error">ERROR</option>
+        </select>
+        <input id="logQ" placeholder="搜索关键字（路径/内容/标签）" style="flex:1;min-width:180px;background:rgba(5,6,10,.5);border:1px solid var(--line);color:var(--txt);padding:8px 12px;border-radius:9px;outline:none">
+        <button class="btn" id="logRefresh">刷新</button>
+        <label style="font-size:13px;color:var(--muted);display:flex;align-items:center;gap:6px"><input type="checkbox" id="logAuto"> 自动刷新</label>
+        <button class="btn danger" id="logClear">清空日志</button>
+      </div>
+      <div id="logTotal" style="font-size:12px;color:var(--muted);margin-bottom:8px"></div>
+      <div id="logBox" style="max-height:62vh;overflow:auto;font-family:Consolas,'Courier New',monospace;font-size:12px;line-height:1.7;background:rgba(5,6,10,.6);border:1px solid var(--line);border-radius:12px;padding:12px"></div>
+    </div>
+
+    <div class="panel" id="p-adfilter">
+      <p style="color:var(--muted);font-size:13px;margin-bottom:18px">m3u8 广告过滤：服务端改写播放清单、删除插播广告切片，切片仍由浏览器直连源站（不占用家庭上行）。命中后播放页会提示「已拦截 N 个插播广告」。</p>
+      <div class="field">
+        <label>启用广告过滤（关闭则清单原样返回，不做任何处理）</label>
+        <label class="switch"><input type="checkbox" id="adEn"><span class="slider"></span></label>
+      </div>
+      <div class="field">
+        <label>切片代理回退（⚠️ 开启后会占用你的家庭上行带宽，仅当采集站 ts 直连全部失败时应急，默认关闭）</label>
+        <label class="switch"><input type="checkbox" id="adTs"><span class="slider"></span></label>
+      </div>
+      <div class="field">
+        <label>域名黑名单（每行一个，命中即把该域名所在整组判定为广告；支持子域名，例如 <code>ads.example.com</code> 或 <code>example.com</code>）</label>
+        <textarea id="adBl" placeholder="ads.example.com&#10;ad.example.vip&#10;vod.example.xyz"></textarea>
+      </div>
+      <button class="btn primary" id="adSave">保存广告过滤设置</button>
+      <span id="adSaveR" style="font-size:13px;color:var(--muted);margin-left:10px"></span>
+      <div style="margin-top:22px;border-top:1px solid var(--line);padding-top:18px">
+        <h3 style="font-size:15px;color:var(--cyan);margin-bottom:10px">实时预览（断点插播检测）</h3>
+        <p style="color:var(--muted);font-size:13px;margin-bottom:12px">粘贴一条 m3u8 播放地址（或带 <code>resolve://</code> 的线路凭证），点「分析」即可看到该线路的插播广告检测结果，含断点位置与预计拦截段数。规则与线上过滤完全一致（含本页设置的黑名单）。</p>
+        <div class="field">
+          <label>播放地址 / 线路凭证</label>
+          <input id="adPrevUrl" placeholder="https://.../index.m3u8  或  resolve://...">
+        </div>
+        <button class="btn" id="adPrevBtn">分析</button>
+        <span id="adPrevR" style="font-size:13px;color:var(--muted);margin-left:10px"></span>
+        <div id="adPrevBox" style="display:none;margin-top:14px;font-family:Consolas,'Courier New',monospace;font-size:12px;line-height:1.7;background:rgba(5,6,10,.6);border:1px solid var(--line);border-radius:12px;padding:12px;white-space:pre-wrap"></div>
+      </div>
+    </div>
+    <div class="panel" id="p-ads">
+      <p style="color:var(--muted);font-size:13px;margin-bottom:18px;line-height:1.7">广告联盟两种对接方式：<b>① 自定义广告</b>——后台配图片 + 跳转链接（最常用，立即生效）；<b>② 联盟代码</b>——直接粘贴广告联盟（百度联盟 / Google AdSense / 各类 CPA、CPS）提供的 <code>&lt;script&gt;</code> 或 <code>&lt;iframe&gt;</code> 片段，前台用沙箱 iframe 原样加载。各位置可单独开关；「会员去广告」在「积分会员」页按等级配置。</p>
+      <div class="field row2">
+        <div><label>启用广告联盟（总开关）</label><label class="switch"><input type="checkbox" id="adEn2"><span class="slider"></span></label></div>
+        <div><label>对接方式</label><select id="adNetwork"><option value="custom">自定义广告（图片+链接）</option><option value="code">联盟代码（粘贴 script/iframe）</option></select></div>
+      </div>
+
+      <h3 style="font-size:15px;color:var(--cyan);margin:20px 0 12px">① 播放器暂停广告 <span style="color:var(--muted);font-size:12px;font-weight:400">— 用户点「暂停」时展示，继续播放即消失</span></h3>
+      <div class="field row2">
+        <div><label>启用暂停广告</label><label class="switch"><input type="checkbox" id="adPauseEn"><span class="slider"></span></label></div>
+        <div><label>弹出延迟(ms，0=立即)</label><input id="adPauseDelay" type="number" min="0" max="10000" step="100"></div>
+        <div><label>自动关闭(秒，0=不自动关)</label><input id="adPauseAuto" type="number" min="0" max="600"></div>
+      </div>
+      <div class="field"><label>允许用户手动关闭</label><label class="switch"><input type="checkbox" id="adPauseClose"><span class="slider"></span></label></div>
+
+      <h3 style="font-size:15px;color:var(--cyan);margin:20px 0 12px">② 播放页左侧广告位 <span style="color:var(--muted);font-size:12px;font-weight:400">— 关闭时该区域显示原有参数（信息卡），与现在完全一致</span></h3>
+      <div class="field row2">
+        <div><label>启用左侧广告位</label><label class="switch"><input type="checkbox" id="adSideEn"><span class="slider"></span></label></div>
+        <div><label>显示位置</label><select id="adSidePos"><option value="belowDetail">详情信息卡下方</option><option value="belowPoster">海报下方</option><option value="aboveHistory">播放历史上方</option><option value="topOfSide">左栏最顶部</option></select></div>
+        <div><label>宽度(px 或 %)</label><input id="adSideW" placeholder="100%"></div>
+        <div><label>高度(px 或 auto)</label><input id="adSideH" placeholder="auto"></div>
+        <div><label>最多展示条数</label><input id="adSideMax" type="number" min="1" max="6"></div>
+      </div>
+
+      <h3 style="font-size:15px;color:var(--cyan);margin:20px 0 12px">③ 自定义广告条目</h3>
+      <table id="adItemsTable"><thead><tr><th>标题</th><th>图片</th><th>跳转链接</th><th>投放位置</th><th>权重</th><th>状态</th><th>操作</th></tr></thead><tbody></tbody></table>
+      <div class="field row2" style="margin-top:12px;align-items:flex-end">
+        <div><label>标题</label><input id="adItemTitle" placeholder="广告标题"></div>
+        <div><label>图片地址(https)</label><input id="adItemImg" placeholder="https://…/banner.jpg"></div>
+        <div><label>跳转链接</label><input id="adItemLink" placeholder="https://…"></div>
+      </div>
+      <div class="field row2" style="align-items:flex-end">
+        <div><label>投放位置</label>
+          <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;margin-right:14px"><input type="checkbox" id="adItemSlotSide" style="width:auto"> 播放页左侧</label>
+          <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px"><input type="checkbox" id="adItemSlotPause" style="width:auto"> 暂停广告</label>
+        </div>
+        <div style="max-width:140px"><label>权重(越大越易被选中)</label><input id="adItemWeight" type="number" min="1" max="99" value="1"></div>
+        <div style="display:flex;align-items:flex-end"><button class="btn primary" id="adItemAdd">＋ 添加广告</button></div>
+      </div>
+
+      <h3 style="font-size:15px;color:var(--cyan);margin:22px 0 12px">④ 联盟代码 <span style="color:var(--muted);font-size:12px;font-weight:400">— 仅「对接方式=联盟代码」时使用；原样注入沙箱 iframe</span></h3>
+      <div class="field"><label>播放页左侧广告位代码</label><textarea id="adCodeSide" placeholder='<script src="…"></script>&#10;<iframe src="…"></iframe>' style="font-family:Consolas,monospace;font-size:12px;min-height:110px"></textarea></div>
+      <div class="field"><label>暂停广告代码</label><textarea id="adCodePause" placeholder='<script src="…"></script>' style="font-family:Consolas,monospace;font-size:12px;min-height:110px"></textarea></div>
+      <button class="btn primary" id="adSaveBtn">保存广告联盟配置</button>
+      <span id="adSaveR" style="font-size:13px;color:var(--muted);margin-left:10px"></span>
+    </div>
+
+    <div class="panel" id="p-points">
+      <p style="color:var(--muted);font-size:13px;margin-bottom:18px;line-height:1.7">积分体系：用户通过<b>每日签到</b>、<b>邀请注册</b>、<b>观看影视</b>获得积分；各渠道的<b>积分数量与每日次数/上限</b>均可在下方控制。会员等级决定<b>积分倍率</b>与<b>去广告特权</b>，在「用户管理」里给用户设置等级与到期时间。</p>
+      <div class="field"><label>启用积分系统（关闭后签到/邀请/观看均不再发放）</label><label class="switch"><input type="checkbox" id="ptEn"><span class="slider"></span></label></div>
+
+      <h3 style="font-size:15px;color:var(--cyan);margin:18px 0 12px">① 每日签到</h3>
+      <div class="field row2">
+        <div><label>基础积分/次</label><input id="ptCkBase" type="number" min="0"></div>
+        <div><label>连签每日加成</label><input id="ptCkBonus" type="number" min="0"></div>
+        <div><label>连签加成上限(天)</label><input id="ptCkMax" type="number" min="0" max="365"></div>
+      </div>
+
+      <h3 style="font-size:15px;color:var(--cyan);margin:18px 0 12px">② 邀请注册</h3>
+      <div class="field row2">
+        <div><label>每邀请 1 人奖励积分</label><input id="ptIvPer" type="number" min="0"></div>
+        <div><label>每日邀请奖励上限(分)</label><input id="ptIvCap" type="number" min="0"></div>
+        <div style="display:flex;align-items:flex-end"><label style="margin:0"><input type="checkbox" id="ptIvReq" style="width:auto;margin-right:6px">必须邀请码才能注册</label></div>
+      </div>
+      <p style="color:var(--muted);font-size:12px;margin:-6px 0 14px">每位用户的邀请码在播放页「邀请好友」卡片里可复制；关闭注册开关时邀请奖励同样不生效。</p>
+
+      <h3 style="font-size:15px;color:var(--cyan);margin:18px 0 12px">③ 观看影视</h3>
+      <div class="field row2">
+        <div><label>每观看满 1 分钟得积分</label><input id="ptWPer" type="number" min="0"></div>
+        <div><label>每日最多计多少分钟</label><input id="ptWCap" type="number" min="0" max="1440"></div>
+      </div>
+
+      <h3 style="font-size:15px;color:var(--cyan);margin:18px 0 12px">④ 会员等级（积分倍率 / 去广告 / 跳过片头片尾）</h3>
+      <div style="width:100%;overflow-x:auto"><table id="vipTable" style="min-width:880px"><thead><tr><th>等级</th><th>名称</th><th>去广告</th><th>IPTV</th><th>访问权限</th><th>积分倍率</th><th>积分门槛</th><th>操作</th></tr></thead><tbody></tbody></table></div>
+      <div class="field row2" style="margin-top:12px;align-items:flex-end">
+        <div style="max-width:100px"><label>等级(0-9)</label><input id="vipLv" type="number" min="0" max="9"></div>
+        <div><label>名称</label><input id="vipName" placeholder="例如：黄金会员"></div>
+        <div style="max-width:120px"><label>积分倍率</label><input id="vipMul" type="number" min="0" max="100" step="0.1" value="1"></div>
+        <div style="max-width:130px"><label>积分门槛(成长值)</label><input id="vipPoints" type="number" min="0" placeholder="0=不设"></div>
+        <div style="display:flex;align-items:flex-end;gap:10px">
+          <label style="margin:0;white-space:nowrap"><input type="checkbox" id="vipNoAds" style="width:auto;margin-right:6px">去广告</label>
+          <label style="margin:0;white-space:nowrap"><input type="checkbox" id="vipIptv" style="width:auto;margin-right:6px">IPTV</label>
+          <button class="btn primary" id="vipAdd">＋ 添加/更新等级</button>
+        </div>
+      </div>
+      <div class="field" style="margin-top:6px">
+        <label>该等级额外解锁的栏目权限（勾选 = 该等级用户直接放行，无视用户单独设置；不勾 = 仍按用户单独设置。普通用户等级建议全不勾）<span style="color:var(--muted)"> · 「跳过片头/片尾」勾选后会员才能自动/手动跳过，未勾选的普通用户只显示金色引导胶囊 · 本行只管栏目；下方「采集站权限」以用户单独设置为先</span></label>
+        <div id="vipPermBoxes" style="display:flex;flex-wrap:wrap;gap:10px 14px"></div>
+      </div>
+      <!-- v1.5.27b：会员等级也要能按采集站授权，列表与「用户管理 → 栏目权限」一致 -->
+      <div id="vipStWrap" style="margin-top:18px;border-top:1px solid rgba(255,255,255,.08);padding-top:16px;padding-bottom:8px">
+        <div id="vipStToggle" style="cursor:pointer;display:flex;align-items:center;gap:8px;user-select:none;line-height:1.8">
+          <span id="vipStCaret">▸</span>
+          <b>🛰️ 采集站权限（该等级）</b>
+        </div>
+        <!-- v1.5.27d：等级也要能「停用」，且停用必须真实生效；说明独立成行避免上下拥挤 -->
+        <div style="color:var(--muted);font-size:12px;line-height:1.8;margin:6px 0 12px;padding-left:22px">
+          使用 = 该等级会员放行此站 · 停用 = 该等级会员前台不显示此站 · 两者都不勾 = 默认允许<br>
+          「用户管理」里对某个人的单独设置优先于等级设置：等级全开时，仍可在某个用户名下单独停用指定采集站；只作用于当前这个等级，不影响其它等级 · 采集站权限对 Lv0 同样生效
+        </div>
+        <div id="vipStBody" class="hidden" style="margin-top:4px">
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap">
+            <button class="btn" id="vipStAll">全部使用</button>
+            <button class="btn" id="vipStOffAll">全部停用</button>
+            <button class="btn" id="vipStNone">全部取消</button>
+            <span style="color:var(--muted);font-size:12px">每行「使用 / 停用」互斥；保存后前台立即按新设置过滤</span>
+          </div>
+          <div id="vipStList" style="max-height:240px;overflow:auto;display:flex;flex-direction:column;gap:6px"></div>
+          <div id="vipStPage" style="display:flex;align-items:center;gap:10px;margin-top:10px;font-size:12px;color:var(--muted)">
+            <button class="btn" id="vipStPrev">上一页</button>
+            <span id="vipStInfo"></span>
+            <button class="btn" id="vipStNext">下一页</button>
+          </div>
+        </div>
+      </div>
+      <!-- v1.5.33：会员等级 · 采集站栏目目录权限（自动获取），机制与采集站权限一致 -->
+      <div id="vipCatWrap" style="margin-top:18px;border-top:1px solid rgba(255,255,255,.08);padding-top:16px;padding-bottom:8px">
+        <div id="vipCatToggle" style="cursor:pointer;display:flex;align-items:center;gap:8px;user-select:none;line-height:1.8">
+          <span id="vipCatCaret">▸</span>
+          <b>📂 采集站栏目目录权限（该等级）</b>
+        </div>
+        <div style="color:var(--muted);font-size:12px;line-height:1.8;margin:6px 0 12px;padding-left:22px">
+          目录清单由服务端自动获取各采集站分类，以后新增采集站、站方新增目录都会自动出现在这里，无需手工登记<br>
+          使用 = 该等级会员可见此目录 · 停用 = 该等级会员前台不显示此目录 · 两者都不勾 = 跟随采集站权限/默认允许<br>
+          「用户管理」里对某个人的单独设置优先于等级设置；目录被停用时，其分类标签与内容都不展示
+        </div>
+        <div id="vipCatBody" class="hidden" style="margin-top:4px">
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap">
+            <button class="btn" id="vipCatAll">全部使用</button>
+            <button class="btn" id="vipCatOffAll">全部停用</button>
+            <button class="btn" id="vipCatNone">全部取消</button>
+            <span style="color:var(--muted);font-size:12px">每行「使用 / 停用」互斥；保存后前台立即按新设置过滤</span>
+          </div>
+          <div id="vipCatList" style="max-height:240px;overflow:auto;display:flex;flex-direction:column;gap:6px"></div>
+          <div id="vipCatPage" style="display:flex;align-items:center;gap:10px;margin-top:10px;font-size:12px;color:var(--muted)">
+            <button class="btn" id="vipCatPrev">上一页</button>
+            <span id="vipCatInfo"></span>
+            <button class="btn" id="vipCatNext">下一页</button>
+          </div>
+        </div>
+      </div>
+      <p style="color:var(--muted);font-size:12px;line-height:1.8;margin:14px 0 16px">「积分门槛」用于首页左下用户卡的成长进度条：用户积分达到门槛即显示可升级，配合下方「积分兑换」把积分换成会员。</p>
+
+      <h3 style="font-size:15px;color:var(--cyan);margin:20px 0 12px">⑤ 积分兑换项 <span style="color:var(--muted);font-size:12px;font-weight:400">— 用户用积分兑换会员时长或限时权限，实时到账</span></h3>
+      <div class="field"><label>启用积分兑换</label><label class="switch"><input type="checkbox" id="rdEn"><span class="slider"></span></label></div>
+      <table id="rdTable"><thead><tr><th>标题</th><th>类型</th><th>内容</th><th>时长</th><th>消耗积分</th><th>库存</th><th>状态</th><th>操作</th></tr></thead><tbody></tbody></table>
+      <div class="field row2" style="margin-top:12px;align-items:flex-end">
+        <div><label>标题</label><input id="rdTitle" placeholder="例如：SVIP会员 30 天"></div>
+        <div><label>说明（选填）</label><input id="rdDesc" placeholder="兑换后立即生效，时长可叠加"></div>
+        <div><label>类型</label><select id="rdKind"><option value="vip">会员时长</option><option value="perm">限时权限</option></select></div>
+      </div>
+      <div class="field row2" style="align-items:flex-end">
+        <div id="rdVipWrap"><label>会员等级</label><select id="rdLevel"></select></div>
+        <div id="rdPermWrap" style="display:none"><label>权限项</label><select id="rdPermKey"></select></div>
+        <div style="max-width:150px"><label>时长（天，0=永久）</label><input id="rdDays" type="number" min="0" value="30"></div>
+        <div style="max-width:130px"><label>消耗积分</label><input id="rdCost" type="number" min="0" value="500"></div>
+        <div style="max-width:130px"><label>库存（-1=无限）</label><input id="rdStock" type="number" min="-1" value="-1"></div>
+        <div style="display:flex;align-items:flex-end"><button class="btn primary" id="rdAdd">＋ 添加兑换项</button></div>
+      </div>
+      <div class="field" style="margin-top:16px"><label>启用会员系统</label><label class="switch"><input type="checkbox" id="vipEn"><span class="slider"></span></label></div>
+      <button class="btn primary" id="ptSaveBtn">保存积分与会员配置</button>
+      <button class="btn" id="rdSaveBtn" style="margin-left:10px">保存兑换设置</button>
+      <span id="ptSaveR" style="font-size:13px;color:var(--muted);margin-left:10px"></span>
+    </div>
+
+    <div class="panel" id="p-preview">
+      <h3 style="margin-bottom:6px;font-size:17px">新片预告</h3>
+      <p style="color:var(--muted);font-size:12.5px;margin-bottom:18px;line-height:1.8">首页顶部「🎬 新片预告」区块。默认自动取豆瓣「即将上映 / 待播」的预告片（真实 MP4，不走 YouTube），到轮换时间自动换一组并重拉最新片单。</p>
+      <div class="field" style="border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:rgba(255,255,255,.02)">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+          <label style="margin:0">在 TV 端首页显示「新片预告」区块</label>
+          <label class="switch" style="transform:scale(.9)"><input type="checkbox" id="pvHomeShow"><span class="slider"></span></label>
+          <span style="color:var(--muted);font-size:12px">默认关闭。开启后 TV 端首页将出现该区块（网页端区块不受此开关影响，始终按下方配置展示）</span>
+        </div>
+      </div>
+      <div class="field row2">
+        <div style="max-width:200px"><label>轮换间隔（分钟）</label><input id="pvRot" type="number" min="5" max="1440" step="5" placeholder="20"></div>
+        <div><label>说明</label><div style="color:var(--muted);font-size:12px;line-height:1.7">范围 5~1440 分钟。到点后自动换下一组预告，并重新获取最新片单（新上架的片子会自动出现）。</div></div>
+      </div>
+      <div class="field" style="border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:rgba(255,255,255,.02)">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+          <label style="margin:0">启用自定义视频地址</label>
+          <label class="switch" style="transform:scale(.9)"><input type="checkbox" id="pvCustomEn"><span class="slider"></span></label>
+          <span style="color:var(--muted);font-size:12px">默认关闭。开启后只用下面填写的视频地址轮换，不再取豆瓣预告</span>
+        </div>
+        <table id="pvTable" style="margin-top:12px"><thead><tr><th style="width:150px">片名</th><th style="width:80px">年份</th><th>视频地址（mp4 / m3u8）</th><th style="width:170px">海报地址（可选）</th><th style="width:70px">操作</th></tr></thead><tbody></tbody></table>
+        <div class="field row2" style="margin-top:10px;align-items:flex-end">
+          <div style="max-width:150px"><label>片名</label><input id="pvTitle" placeholder="例如：某某传"></div>
+          <div style="max-width:90px"><label>年份</label><input id="pvYear" placeholder="2026"></div>
+          <div><label>视频地址（常用格式 mp4 / m3u8）</label><input id="pvUrl" placeholder="https://…/trailer.mp4"></div>
+          <div style="max-width:170px"><label>海报地址（可选）</label><input id="pvPoster" placeholder="https://…/poster.jpg"></div>
+          <div><button class="btn primary" id="pvAdd">＋ 添加</button></div>
+        </div>
+        <div style="font-size:12px;color:var(--muted);margin-top:6px">视频地址需 http(s) 开头；m3u8 会自动加载本地 hls.js 播放。海报留空则只显示视频。</div>
+      </div>
+      <div style="display:flex;gap:12px;align-items:center;margin-top:16px;flex-wrap:wrap">
+        <button class="btn primary" id="pvSave">保存新片预告设置</button>
+        <span id="pvStat" style="font-size:13px;color:var(--muted)"></span>
+      </div>
+    </div>
+
+    <div class="panel" id="p-apptv">
+      <h3 style="margin-bottom:6px;font-size:17px">TV 版 App</h3>
+      <p style="color:var(--muted);font-size:12.5px;margin-bottom:18px;line-height:1.8">配置 TV 端 App 的下载地址与最新版本号。TV 端启动时会拉取这里的「最新版本号」与本地版本比对：若更高则在「我的」页提示用户更新并给出下载入口（不影响网页端）。</p>
+      <div class="field row2">
+        <div style="flex:1;min-width:280px"><label>APK 下载地址（直链）</label><input id="appTvUrl" type="text" placeholder="https://…/AIStream-TV.apk"></div>
+        <div style="max-width:200px"><label>最新版本号</label><input id="appTvVer" type="text" placeholder="例如 1.4.30"></div>
+      </div>
+      <div style="display:flex;gap:12px;align-items:center;margin-top:16px;flex-wrap:wrap">
+        <button class="btn primary" id="appTvSave">保存 TV 版 App 设置</button>
+        <span id="appTvStat" style="font-size:13px;color:var(--muted)"></span>
+      </div>
+    </div>
+
+    <div class="panel" id="p-iptv">
+      <p style="color:var(--muted);font-size:13px;margin-bottom:18px">IPTV 直播：开启后侧边栏出现「📡 IPTV」入口（用户能否访问在「用户管理 → 栏目权限」里控制）。频道走服务端代理播放；节目单（EPG）用于频道下方显示「正在播/接下来」，前台不额外显示设置。</p>
+      <h3 style="font-size:15px;color:var(--cyan);margin-bottom:12px">① 直播源（可添加多个，频道自动合并、分组自动汇总）</h3>
+      <div class="field">
+        <label>启用 IPTV（关闭则前台侧边栏隐藏入口）</label>
+        <label class="switch"><input type="checkbox" id="iEn"><span class="slider"></span></label>
+      </div>
+      <div class="field" style="margin-top:12px;border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:rgba(0,229,255,.03)">
+        <label style="font-weight:600">直连模式（「中转改直连」）</label>
+        <div style="color:var(--muted);font-size:12px;line-height:1.6;margin:4px 0 10px">决定 IPTV 线路播放时直连源站（省 NAS 上行带宽）还是走服务端中转。默认「自动」：可达且支持跨域(CORS)的线路才直连，否则自动回落中转，保证能播。</div>
+        <div style="display:flex;gap:18px;flex-wrap:wrap">
+          <label style="display:flex;gap:6px;align-items:center;cursor:pointer;white-space:nowrap"><input type="radio" name="iDirect" value="auto"> 自动（默认）</label>
+          <label style="display:flex;gap:6px;align-items:center;cursor:pointer;white-space:nowrap"><input type="radio" name="iDirect" value="force"> 中转改直连</label>
+          <label style="display:flex;gap:6px;align-items:center;cursor:pointer;white-space:nowrap"><input type="radio" name="iDirect" value="off"> 强制中转</label>
+        </div>
+        <div id="iDirectStat" style="font-size:12px;color:var(--muted);margin-top:6px"></div>
+      </div>
+      <table id="iSrcTable"><thead><tr><th style="width:150px">名称</th><th>地址（M3U 播放清单）</th><th style="width:150px">分组（手动）</th><th style="width:70px">启用</th><th style="width:110px">直连/中转</th><th style="width:150px">操作</th></tr></thead><tbody></tbody></table>
+      <datalist id="iSrcGroupList"></datalist>
+      <div class="field row2" style="margin-top:12px;align-items:flex-end">
+        <div style="max-width:150px"><label>源名称</label><input id="iSrcName" placeholder="例如：央视源"></div>
+        <div><label>M3U 地址</label><input id="iSrcUrl" placeholder="http://…/m3u"></div>
+        <div style="max-width:160px"><label>分组（可选，留空=用清单自带分组）</label><input id="iSrcGroup" list="iSrcGroupList" placeholder="例如：黄果短剧"></div>
+        <div style="display:flex;gap:8px"><button class="btn primary" id="iSrcAdd">＋ 添加直播源</button></div>
+      </div>
+      <div style="font-size:12px;color:var(--muted);margin-top:6px">手动分组：填了之后，这个源的全部频道都会归到这个分组名下面（覆盖清单里自带的分组），前台分组页签和下面的「分组权限」都按它算。同一个分组名可以填给多个源，会自动合在一起。</div>
+      <div class="field" style="margin-top:14px;border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:rgba(255,255,255,.02)">
+        <div style="color:var(--cyan);font-size:13px;margin-bottom:8px">② 从本地文件添加直播源 <span style="color:var(--muted);font-weight:400">— 支持 .txt / .m3u / .m3u8（含「名称,地址」或纯地址行），内容内嵌保存，无需外网地址</span></div>
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+          <input type="file" id="iSrcFile" accept=".txt,.m3u,.m3u8,text/plain,application/x-mpegurl,.text" style="flex:1;min-width:200px;color:var(--txt)">
+          <input id="iSrcFileName" placeholder="源名称（留空用文件名）" style="max-width:180px">
+          <button class="btn primary" id="iSrcFileAdd">＋ 导入本地清单</button>
+        </div>
+        <div style="font-size:12px;color:var(--muted);margin-top:8px">导入后清单内容直接内嵌进站点配置（上限 1MB），频道解析与播放和 URL 源完全一致。支持标准 M3U（#EXTINF）与 txt 宽松格式：每行「名称,http://…」或裸地址（如 rtp 源地址 <code>http://域名或IP:端口/rtp/频道地址?fcc=…</code> 这种格式也可）。可通过表格里的「删除」移除。</div>
+      </div>
+      <div class="field" style="margin-top:14px">
+        <label>频道分组（自动获取全部已添加直播源的分组，单独列出）<span style="color:var(--muted);font-size:12px"> — 保存后前台「IPTV」页的分组页签同步更新</span></label>
+        <div style="display:flex;gap:10px;align-items:center;margin:6px 0">
+          <button class="btn" id="iGroups">⟳ 获取/刷新分组</button>
+          <span id="iGroupStat" style="font-size:12px;color:var(--muted)"></span>
+        </div>
+        <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:10px 0 2px">
+          <label style="display:flex;gap:6px;align-items:center;cursor:pointer"><input type="checkbox" id="iGroupAuto"> 自动刷新分组</label>
+          <label style="display:flex;gap:6px;align-items:center">每 <input type="number" id="iGroupAutoMin" min="5" max="1440" style="width:72px"> 分钟自动获取并保存分组</label>
+          <span id="iGroupAutoStat" style="font-size:12px;color:var(--muted)"></span>
+        </div>
+        <div id="iGroupPrev" style="display:flex;flex-wrap:wrap;gap:8px"></div>
+        <table id="iGroupTable"><thead><tr><th>分组</th><th style="width:120px">频道数</th></tr></thead><tbody></tbody></table>
+        <div style="margin-top:12px">
+          <label>分组排序（前台「IPTV」页的分组页签按此顺序显示；没排的分组按名称排后面）<span style="color:var(--muted);font-size:12px"> — 点「保存 IPTV 设置」生效</span></label>
+          <div id="iOrderBox" style="margin:8px 0"></div>
+          <button class="btn" id="iOrderReset" type="button">恢复默认排序（按名称）</button>
+        </div>
+      </div>
+      <div class="field" style="margin-top:14px;border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:rgba(255,255,255,.02)">
+        <div style="color:var(--cyan);font-size:13px;margin-bottom:8px">③ 线路识别（自动识别中转 / 直连）<span style="color:var(--muted);font-weight:400"> — 逐个源取首个频道，探测其播放时是走服务端中转还是浏览器直连</span></div>
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+          <button class="btn" id="iDiag">🔍 线路探测</button>
+          <span id="iDiagStat" style="font-size:12px;color:var(--muted)"></span>
+        </div>
+        <div id="iDiagBox" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px"></div>
+      </div>
+      <div class="field" style="border-top:1px dashed var(--line);padding-top:14px;margin-top:8px">
+        <label>分组权限（勾 = 可看该分组，不勾 = 隐藏该分组全部频道）<span style="color:var(--muted);font-size:12px"> — 等级行：未设置 = 默认允许；用户行：未设置 = <b>继承所属会员等级</b>（勾选框显示的就是实际生效值）。以后新增的分组默认可看（需要时再回来关）。用户仍需有 IPTV 栏目入口权限才能看到直播</span></label>
+        <table id="iPermTable"><thead><tr id="iPermHead"></tr></thead><tbody id="iPermBody"></tbody></table>
+      </div>
+      <h3 style="font-size:15px;color:var(--cyan);margin:20px 0 12px">② 节目单（EPG）设置 <span style="color:var(--muted);font-size:12px;font-weight:400">— 需配合上方 IPTV 开启才生效</span></h3>
+      <div class="field">
+        <label>启用节目单匹配（频道下方显示正在播/接下来）</label>
+        <label class="switch"><input type="checkbox" id="iEpgEn"><span class="slider"></span></label>
+      </div>
+      <div class="field">
+        <label>节目单地址（xmltv 格式；⚠️ 若地址返回的是 M3U 清单则匹配不到节目）</label>
+        <input id="iEpg" placeholder="http://…/playback.xml">
+      </div>
+      <button class="btn primary" id="iSave">保存 IPTV 设置</button>
+      <button class="btn" id="iTest">测试清单拉取</button>
+      <button class="btn" id="iStreamTest">测试取流</button>
+      <button class="btn" id="iEpgTest">测试节目单</button>
+      <div style="color:var(--muted);font-size:12px;margin-top:6px">「测试清单拉取」只验证清单能不能下载；<b>清单通 ≠ 频道能播</b>。「测试取流」会对每个源的第一个频道发起真实播放请求，能查出「取流接口挂死」（如果果/黄果这类动态解析源）。</div>
+      <div id="iTestR" style="font-size:13px;color:var(--muted);margin-top:10px;min-height:18px"></div>
+    </div>
+    <div class="panel" id="p-sportslive">
+      <p style="color:var(--muted);font-size:13px;margin-bottom:18px">体育直播：开启后侧边栏出现「📺 体育直播」入口，前台以 iframe 嵌入第三方直播页（默认斗球直播，进直播间自动播放、可切换频道）。<b>地址</b>可改成任意可嵌入的直播站；<b>标题</b>可改名（如「游戏竞技直播」），以适应不同客户需求。</p>
+      <div class="field">
+        <label>启用体育直播（关闭则前台侧边栏隐藏入口）</label>
+        <label class="switch"><input type="checkbox" id="slEn"><span class="slider"></span></label>
+      </div>
+      <div class="field">
+        <label>直播页地址（iframe 嵌入；需该站点允许被嵌入，否则前台可能显示为空白）</label>
+        <input id="slUrl" type="text" placeholder="https://www.sujijwp.com/live">
+      </div>
+      <div class="field">
+        <label>侧边栏 / 前台标题（可改名，例如：游戏竞技直播）</label>
+        <input id="slTitle" type="text" placeholder="体育直播" maxlength="20">
+      </div>
+      <div style="display:flex;gap:12px;align-items:center;margin-top:8px;flex-wrap:wrap">
+        <button class="btn primary" id="slSave">保存体育直播设置</button>
+        <button class="btn" id="slTest">测试地址可嵌入</button>
+        <span id="slStat" style="font-size:13px;color:var(--muted)"></span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 栏目权限 弹窗 -->
+<div id="permModal">
+  <div class="box" style="width:580px">
+    <h3>栏目权限 · <span id="permUser"></span></h3>
+    <p style="color:var(--muted);font-size:12px;margin:0 0 12px">栏目未勾选 = 禁止访问；采集站权限对所有人（含管理员）生效，且只对当前这个用户生效。<b>这里单独勾的「使用 / 停用」优先于会员等级设置</b>（等级全开也能单独屏蔽这个人）；两者都不勾才按等级 / 默认允许。保存后前台立即生效。</p>
+    <div id="permBoxes" style="display:flex;flex-wrap:wrap;gap:10px 14px"></div>
+    <div id="permStationWrap" style="margin-top:14px;border-top:1px solid rgba(255,255,255,.08);padding-top:12px">
+      <div id="permStToggle" style="cursor:pointer;display:flex;align-items:center;gap:8px;user-select:none">
+        <span id="permStCaret">▸</span>
+        <b>🛰️ 采集站权限</b>
+        <span style="color:var(--muted);font-size:12px;font-weight:400">使用=仅该用户放行此站 · 停用=仅该用户看不到此站 · 都不勾=按会员等级/默认 · 新增站自动出现</span>
+      </div>
+      <div id="permStBody" class="hidden" style="margin-top:10px">
+        <div id="permStList" style="max-height:240px;overflow:auto;display:flex;flex-direction:column;gap:6px"></div>
+        <div id="permStPage" style="display:flex;align-items:center;gap:10px;margin-top:8px;font-size:12px;color:var(--muted)">
+          <button class="btn" id="permStPrev">上一页</button>
+          <span id="permStInfo"></span>
+          <button class="btn" id="permStNext">下一页</button>
+        </div>
+      </div>
+    </div>
+    <!-- v1.5.33：采集站栏目目录权限（自动获取），机制与采集站权限一致 -->
+    <div id="permCatWrap" style="margin-top:14px;border-top:1px solid rgba(255,255,255,.08);padding-top:12px">
+      <div id="permCatToggle" style="cursor:pointer;display:flex;align-items:center;gap:8px;user-select:none">
+        <span id="permCatCaret">▸</span>
+        <b>📂 采集站栏目目录权限</b>
+        <span style="color:var(--muted);font-size:12px;font-weight:400">自动获取各采集站的分类目录 · 新增站点/新增目录自动出现 · 使用=仅该用户可见 · 停用=仅该用户隐藏 · 都不勾=按等级/默认</span>
+      </div>
+      <div id="permCatBody" class="hidden" style="margin-top:10px">
+        <div id="permCatList" style="max-height:240px;overflow:auto;display:flex;flex-direction:column;gap:6px"></div>
+        <div id="permCatPage" style="display:flex;align-items:center;gap:10px;margin-top:8px;font-size:12px;color:var(--muted)">
+          <button class="btn" id="permCatPrev">上一页</button>
+          <span id="permCatInfo"></span>
+          <button class="btn" id="permCatNext">下一页</button>
+        </div>
+      </div>
+    </div>
+    <div class="row2" style="margin-top:16px">
+      <button class="btn" id="permAll">全部勾选</button>
+      <button class="btn primary" id="permSave">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- 管理员代改用户密码 弹窗 -->
+<div id="pwModal">
+  <div class="box">
+    <h3>修改 <span id="pwUser"></span> 的密码</h3>
+    <div class="field" style="margin-bottom:0"><label>新密码（至少 6 位）</label><input id="pwNew" type="password" placeholder="输入新密码"></div>
+    <div class="row2">
+      <button class="btn primary" id="pwSave">保存</button>
+      <button class="btn" id="pwCancel">取消</button>
+    </div>
+  </div>
+</div>
+
+<!-- 设置会员 弹窗 -->
+<div id="vipModal">
+  <div class="box" style="width:400px">
+    <h3>设置会员 · <span id="vipMUser"></span></h3>
+    <p style="color:var(--muted);font-size:12px;margin:0 0 12px">等级决定积分倍率与去广告特权（在「积分会员」页配置）。天数在<b>现有到期时间之上叠加</b>；填 0 = 永久；等级选「普通用户」= 取消会员。</p>
+    <div id="vipMCur" style="font-size:12px;padding:8px 12px;border-radius:10px;background:rgba(0,229,255,.08);border:1px solid rgba(0,229,255,.3);margin-bottom:12px;color:var(--txt)"></div>
+    <div class="field"><label>会员等级</label><select id="vipMLv"></select></div>
+    <div class="field"><label>时长（天，0=永久）</label><input id="vipMDays" type="number" min="0" max="3650" placeholder="例如 30"></div>
+    <div class="row2">
+      <button class="btn primary" id="vipMSave">保存</button>
+      <button class="btn" id="vipMCancel">取消</button>
+    </div>
+  </div>
+</div>
+
+<!-- 调整积分 弹窗 -->
+<div id="ptsModal">
+  <div class="box" style="width:360px">
+    <h3>调整积分 · <span id="ptsMUser"></span></h3>
+    <p style="color:var(--muted);font-size:12px;margin:0 0 12px">后台手动调整为<b>精确到分</b>（不乘会员倍率）。正数增加、负数扣减，积分不会低于 0。</p>
+    <div class="field"><label>增减分数</label><input id="ptsMDelta" type="number" placeholder="例如 100 或 -50"></div>
+    <div class="row2">
+      <button class="btn primary" id="ptsMSave">保存</button>
+      <button class="btn" id="ptsMCancel">取消</button>
+    </div>
+  </div>
+</div>
+
+<!-- v1.5.11 更新弹窗：登录后台发现新版本自动弹一次（每会话一次，点「稍后」本会话不再弹），
+     概览页「检查更新 / 一键更新」按钮也会唤起 -->
+<style>
+@keyframes updSlide { 0% { transform: translateX(-110%); } 100% { transform: translateX(320%); } }
+</style>
+<div id="updMask" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;display:flex;align-items:center;justify-content:center">
+  <div style="background:var(--card,#151b28);border:1px solid rgba(0,229,255,.3);border-radius:14px;padding:24px 26px;width:min(440px,92vw);box-shadow:0 12px 48px rgba(0,0,0,.5)">
+    <div style="font-size:16px;font-weight:700;color:var(--cyan,#00e5ff)">🆕 发现新版本 v<span id="updLatest">-</span></div>
+    <div id="updBody" style="margin:12px 0;font-size:13px;line-height:1.8;color:var(--fg,#dfe8f3)"></div>
+    <div id="updStat" style="font-size:13px;line-height:1.7;color:#ffd9a0;white-space:pre-wrap"></div>
+    <div id="updProgWrap" class="hidden" style="margin-top:14px">
+      <div style="height:8px;border-radius:6px;background:rgba(255,255,255,.1);overflow:hidden">
+        <div id="updBar" style="height:100%;width:35%;border-radius:6px;background:linear-gradient(90deg,#00e5ff,#7c4dff);animation:updSlide 1.1s ease-in-out infinite"></div>
+      </div>
+      <div id="updCount" style="margin-top:8px;font-size:12px;color:#9fb1c7"></div>
+    </div>
+    <div style="display:flex;gap:10px;margin-top:18px">
+      <button class="btn primary" id="updGo" style="flex:1">立即更新</button>
+      <button class="btn" id="updLater" style="flex:1">稍后再说</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+<script src="admin.js"></script>
+</body>
+</html>
