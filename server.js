@@ -3263,18 +3263,28 @@ async function tvboxConfigFor(user, origin) {
   }
   /* v1.5.77：壳自带 Python 运行时 → 直接把 .py 爬虫交给它执行，
      播放由设备直连源站（不经 NAS，不占上带宽），也不再需要桥接容器。 */
+  /* v1.5.83：py 源也要走采集站权限 —— 后台把某站对某用户设为「停用」时，
+     壳配置里不能再露出同名的 py 源（之前 pySources 无条件输出，等于绕过权限）。 */
+  const _visStNames = new Set(_sts.map(s => String(s.name || '')));
+  const _allStNames = new Set((config.collectList || []).map(s => String(s.name || '')));
   (config.pySources || []).forEach((p, i) => {
     if (!p || !p.file) return;
+    if (_allStNames.has(String(p.name || '')) && !_visStNames.has(String(p.name || ''))) return;
     out.sites.push({
       key: 'py' + i,
       name: p.name || p.file,
       type: 3,
-      api: origin + '/py/' + encodeURIComponent(p.file),
+      /* file 可以是本地文件名，也可以是完整 URL（爬虫放到别的服务器时） */
+      api: /^https?:\/\//i.test(String(p.file)) ? String(p.file) : (origin + '/py/' + encodeURIComponent(p.file)),
       searchable: 1, quickSearch: 1, filterable: 1
     });
   });
+  /* v1.5.81：同名站点去重 —— 同一个来源既配了 pySources 又配了采集站时，
+     壳里会看到两个同名站点（金牌影视 ×2）。py 直连更省带宽，优先保留它。 */
+  const _pyNames = new Set((config.pySources || []).map(p => String((p && p.name) || '')));
+  const _sts2 = _sts.filter(st => !_pyNames.has(String(st.name || '')));
   /* v1.5.64：每个采集站单独一个站点 —— 壳里直接显示你后台加的那些站名 */
-  _sts.forEach((st, i) => {
+  _sts2.forEach((st, i) => {
     out.sites.push({
       key: 'as' + i,
       name: st.name || ('资源' + (i + 1)),
@@ -3284,6 +3294,13 @@ async function tvboxConfigFor(user, origin) {
       searchable: 1, quickSearch: 1, filterable: 1
     });
   });
+  /* v1.5.82：后台可自定义注入额外的壳站点 / 直播源（第三方 秒播 源、IPTV 等），
+     原样写进配置，不影响 web 端采集逻辑。 */
+  (config.tvSites || []).forEach(s => { if (s && s.api) out.sites.push(s); });
+  /* v1.5.84：自定义直播源也要按「该用户是否开放 IPTV」过滤，
+     否则后台把用户的 IPTV 权限取消后，壳里照样能拿到直播清单。 */
+  /* IPTV 总开关关闭时，任何用户（含管理员）都不下发直播源 —— 与后台显示「IPTV 未开放」保持一致 */
+  if (iptvAllowed(user)) (config.tvLives || []).forEach(l => { if (l && l.url) out.lives.push(l); });
   if (config.iptv && config.iptv.enabled && iptvAllowed(user)) {
     const r = tvRec(user.username);
     out.lives.push({ name: 'IPTV', type: 0, url: origin + '/api/tvbox/' + encodeURIComponent((r && r.code) || '') + '/live.m3u' });
@@ -7802,7 +7819,7 @@ function isLoopLocal(u) {
       if (code) user = tvDeviceUser(code);
       if (!user) user = tvIpUser(req);
       if (!user) {
-        return _send(res, 200, {
+        return sendJSON(res, 200, {
           sites: [], lives: [],
           error: 'TV 设备未绑定：请到后台「TV 端」为你的账号生成设备码，或在后台绑定本电视的 IP'
         });

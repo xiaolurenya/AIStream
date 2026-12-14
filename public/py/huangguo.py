@@ -526,6 +526,10 @@ def _pic_proxy(u):
     u = _s(u).strip()
     if not u or not (u.startswith("http://") or u.startswith("https://")):
         return u
+    # 走服务器的解密代理：手机/电视端拿到的图能正常显示，也不用在本机起服务
+    base = globals().get("_IMG_BASE", "") or ""
+    if base:
+        return base.rstrip("/") + "/img?u=" + urllib.parse.quote(u, safe="")
     port = _ensure_img_proxy()
     if not port:
         return u
@@ -535,6 +539,8 @@ def _pic_proxy(u):
 # --------------------------------------------------------------------------
 # 爬虫主体
 # --------------------------------------------------------------------------
+
+_IMG_BASE = "https://hg.li0580.top"
 
 _HOST_MEM = {"host": "", "t": 0.0}
 _HOME_MEM = {"t": 0.0, "list": []}

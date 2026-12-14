@@ -1,0 +1,14 @@
+{
+  "sites": [
+    {
+      "key": "jp",
+      "name": "金牌影视",
+      "type": 3,
+      "api": "https://jp.li0580.top/py/jinpai.py",
+      "searchable": 1,
+      "quickSearch": 1,
+      "filterable": 1
+    }
+  ],
+  "lives": []
+}
