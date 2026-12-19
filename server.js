@@ -3207,10 +3207,8 @@ async function tvboxCollectCandidates(j, depth) {
    电视遥控器输不了长令牌，所以给每个用户一个 5 位设备码 + 可选的固定 IP 绑定。
    所有数据仍由本服务提供，权限每次请求实时算（改后台立即生效）。 */
 if (!Array.isArray(config.pySources)) {
-  config.pySources = [
-    { name: '金牌影视', file: 'jinpai.py' },
-    { name: '黄果短剧', file: 'huangguo.py' }
-  ];
+  /* 默认不预置任何爬虫；由站长在后台自行添加 */
+  config.pySources = [];
   saveConfig();
 }
 if (!config.tvDevices || typeof config.tvDevices !== 'object') config.tvDevices = { users: {} };
@@ -3280,7 +3278,7 @@ async function tvboxConfigFor(user, origin) {
     });
   });
   /* v1.5.81：同名站点去重 —— 同一个来源既配了 pySources 又配了采集站时，
-     壳里会看到两个同名站点（金牌影视 ×2）。py 直连更省带宽，优先保留它。 */
+     壳里会看到两个同名站点。py 直连更省带宽，优先保留它。 */
   const _pyNames = new Set((config.pySources || []).map(p => String((p && p.name) || '')));
   const _sts2 = _sts.filter(st => !_pyNames.has(String(st.name || '')));
   /* v1.5.64：每个采集站单独一个站点 —— 壳里直接显示你后台加的那些站名 */
@@ -6183,7 +6181,7 @@ function isLoopLocal(u) {
           /* v1.5.12：响应类型只放行图片。上游若返回 text/html，旧代码会原样透传
              Content-Type —— 等于给了攻击者一个「本站域名下的 HTML」，可读 localStorage 里的 token（XSS）。 */
           let ctRaw = String(ir.headers.get('content-type') || '').toLowerCase().split(';')[0].trim();
-          /* v1.5.75：不少图床（如 obs.3688baihuo.com）把图片当 application/octet-stream 发，
+          /* v1.5.75：不少图床把图片当 application/octet-stream 发，
              旧逻辑直接判「非图片」返回透明占位 → 海报全空白。这里按文件头嗅探真实类型。 */
           const _buf = Buffer.from(await ir.arrayBuffer());
           if (!/^image\//.test(ctRaw)) {
