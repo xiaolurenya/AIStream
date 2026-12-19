@@ -1089,7 +1089,7 @@ function playFrame(url) {
   destroyArt();
   $('#stage').innerHTML = `<iframe src="${esc(url)}" allow="autoplay; fullscreen" referrerpolicy="no-referrer"></iframe>`;
   /* v1.5.11：iframe/解析线路也要亮倍速条 —— destroyArt 把 speedbar 藏了，只有 ART 实例路径
-     （playM3u8/playMp4）会经 wireArt 把它捞回来；采集站不带 m3u8 后缀的线路（厂长 changzhang
+     （playM3u8/playMp4）会经 wireArt 把它捞回来；采集站不带 m3u8 后缀的线路（示例站 example
      原始线路）走 iframe → 整排倍速/上一集/下一集全消失（用户反馈：换源选非 m3u8 线路没有倍速那排）。
      这里补显示并确保上下集/线路标签在。iframe 里控制不了倍速/暂停（那是嵌页自己的播放器），
      点击给明确提示，不装死。 */
@@ -2223,7 +2223,7 @@ async function playUpToken(token, newEp) {
     if (isM3u8(r.url)) playM3u8(r.url, r.manifest);
     else if (isWebPage(r.url)) {
       hideStageLoading();
-      /* 网页线路（dytt 分享页 / 厂长播放页等）：不要直接塞 iframe（那样 ART 为空，播放/暂停全失效）。
+      /* 网页线路（example 分享页 / 示例站播放页等）：不要直接塞 iframe（那样 ART 为空，播放/暂停全失效）。
          先让服务端把网页里的真实 m3u8/视频直链抽出来，用原生播放器播，按钮就都能用了。
          抽不到（真·第三方 iframe）才回落 iframe 兜底。 */
       try {
@@ -2412,7 +2412,7 @@ async function playEpisode(url, d302, strmDirect, strmRelay) {
   if (isM3u8(url)) { playM3u8(url, null, d302); return; }
   if (isVideoFile(url)) { playMp4(url); return; }
   /* 走到这里说明 url 既不是 m3u8 也不是直链视频文件 —— 大概率是「分享页/播放页」地址
-     （厂长 changzhang 的 /share/xxx、dytt 的分享页等）。collect 模式以前直接把这种地址塞进
+     （示例站 example 的 /share/xxx、example 的分享页等）。collect 模式以前直接把这种地址塞进
      iframe → ART 为空 → 播放/暂停/倍速全失效（大哥 8:01 实测弹「网页嵌播」提示）。
      注意：isWebPage() 对 /share/1166/e1 这种带尾段路径的地址返回 false，所以不能只靠 isWebPage 判断，
      必须对所有「非 m3u8/非直链」的采集地址统一先抽直链。抽到真实 m3u8/视频就原生播（按钮全可用），
@@ -2471,7 +2471,7 @@ async function initCollect() {
   const bare = (t) => String(t || '').replace(/\s*[（(]?第[一二三四五六七八九十0-9]+季[）)]?\s*$/, '').replace(/\s*Season\s*\d+\s*$/i, '').trim();
   const qTitle = bare(TITLE) || TITLE;
   try {
-    /* v72：优先用「采集站 id + 站内 id」精确取 —— 很多采集站（360zy 这类）只开放列表接口，
+    /* v72：优先用「采集站 id + 站内 id」精确取 —— 很多采集站（示例站 这类）只开放列表接口，
        wd 搜索是关的，按名字搜必然扑空，点进来就是「暂无片源」。 */
     if (SID && VID) {
       try {

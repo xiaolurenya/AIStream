@@ -52,7 +52,7 @@ class DetailActivity : AppCompatActivity() {
     }
 
     /* 两路结果先各存各的，等「官方 + 采集」都到位（或倒计时到点/用户点立即播放）
-       再一次性渲染 —— 不然会先看到 360zy 又跳成智能选择，很难看。 */
+       再一次性渲染 —— 不然会先看到 示例站 又跳成智能选择，很难看。 */
     private class UpReady(
         val eps: List<Api.UpEp>,
         val upLines: List<Api.UpLine>,
@@ -256,7 +256,7 @@ class DetailActivity : AppCompatActivity() {
 
     /* 精确取（站点 id + 站内 id）和按名聚合必须一起跑：
        只精确取的话永远只有「卡片所属那一个站」的线路，
-       后台明明配了五六个采集站，APP 里却只剩一条（表现为「只有 360zy」）。 */
+       后台明明配了五六个采集站，APP 里却只剩一条（表现为「只有 示例站」）。 */
     private suspend fun fetchAll(): Api.PlayResp? = withContext(Dispatchers.IO) {
         val byId = if (inSid.isNotBlank() && inId.isNotBlank()) {
             async { runCatching { Api.playByVid(inSid, inId) }.getOrNull() }

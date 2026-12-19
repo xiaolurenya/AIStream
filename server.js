@@ -2237,7 +2237,7 @@ const AD_CACHE = new Map();                 // 指纹|url|token -> {t, text}
 const AD_CACHE_TTL = 90000;   /* v52: 30s→90s，换线切回来时清单直接命中缓存（VOD 清单短时不变） */
 const SUSPECT_TLDS = ['vip','bet','top','xyz','cc','icu','fun','shop','live','link','click','monster','rest','pro','work','lol','wang','ren','club','date','racing','stream','info','biz'];
 /* v1.5.13：内置广告域名黑名单（段级生效，不依赖 #EXT-X-DISCONTINUITY）。
-   针对 dytt 等 ppvod 系把博彩/赌博广告直接拼进「无断点」清单的情况——整份被并成一组，
+   针对 example 等 ppvod 系把博彩/赌博广告直接拼进「无断点」清单的情况——整份被并成一组，
    组级规则全部失效，广告原样放行。这里把已知广告域名（如 澳門新葡京 449955.com）直接删段。
    用户还可在 /api/config 的 adFilter.blacklist 里追加，二者合并生效。 */
 const BUILTIN_AD_HOSTS = ['449955.com'];
@@ -2403,7 +2403,7 @@ function analyzeMedia(text, base, cfg) {
   const bl = (cfg.blacklist || []).map(x => String(x).trim().toLowerCase()).filter(Boolean);
   const adLine = new Set(); let blocked = 0;
   const mark = (grp) => { for (const s of grp) { if (!adLine.has(s.li)) { adLine.add(s.li); blocked++; } if (s.discLine >= 0) adLine.add(s.discLine); } };
-  /* 断点插播广告的时长上限基准：旧版用「最长组 × 15%」，但 dytt 等源把每条切片都打上
+  /* 断点插播广告的时长上限基准：旧版用「最长组 × 15%」，但 example 等源把每条切片都打上
      #EXT-X-DISCONTINUITY（逐块边界，非广告边界），整份被切成 ~20s 的等长组——最长组 ×15%
      会把所有正常块都判成「短广告」，误删 90% 内容触发熔断、整份原样放行（真广告反而没拦）。
      改用以「组时长中位数」为基准（代表典型内容块大小），广告块明显短于中位数才判广告，
@@ -2426,7 +2426,7 @@ function analyzeMedia(text, base, cfg) {
     const blHit = grp.some(s => bl.some(b => { const h = new URL(s.url).host.toLowerCase(); return h === b || h.endsWith('.' + b) || regDomain(h) === b; }));
     /* ★ 断点插播广告（ts 片段级，HLS 通用信号）：必以 #EXT-X-DISCONTINUITY 起头（广告边界），
        且整块时长明显短于典型内容块（< 组时长中位数的 80%）、绝对 <90s、≤30 片。
-       实测 dytt「富闺可期」：4:57 处插播块约 14s+5s 两段（组时长中位数约 20s，远小于正常块），
+       实测 example「富闺可期」：4:57 处插播块约 14s+5s 两段（组时长中位数约 20s，远小于正常块），
        旧版 maxGroupDur×15% 阈值会误伤全部正常块触发熔断；改中位数基准后精准命中这两段。 */
     const discAd = !!grp.length && grp[0].disc && gt > 0 && gt < 90 && grp.length <= 30 && gt < medianGroupDur * 0.8;
     if (blHit) { mark(grp); reasons.blacklist += grp.length; }
@@ -2437,7 +2437,7 @@ function analyzeMedia(text, base, cfg) {
     else if (discAd) { mark(grp); reasons.discAd += grp.length; adBlocks.push({ startSec: Math.round(grp[0].startSec), segs: grp.length, dur: Math.round(gt), type: 'discAd' }); }
   }
   /* ===== 段级广告补刀（v1.5.13）：针对「无 #EXT-X-DISCONTINUITY 拼接广告」=====
-     dytt 等 ppvod 系把广告直接拼进无断点清单，整份被并成一组，上面的组级规则
+     example 等 ppvod 系把广告直接拼进无断点清单，整份被并成一组，上面的组级规则
      （discAd/crossDomain/durLong/durShort/cue）全部失效 → 广告原样放行。
      这里逐段判断，只删确定的广告段（每段独立标记 + 保守阈值 + 下方统一熔断），绝不误删正片。
      命中的段把其 #EXTINF 行号（segs[i].li）并入 adLine，复用现有删除/相邻断点清理逻辑。 */
@@ -3086,7 +3086,7 @@ async function resolvePageDirect(target, timeoutMs) {
       if (rel.startsWith('/')) return cu.origin + rel;
       return cu.origin + '/' + rel.replace(/^\//, '');
     };
-    /* dytt 分享页：const url = "/20261016/.../index.m3u8?sign=..." */
+    /* example 分享页：const url = "/20261016/.../index.m3u8?sign=..." */
     const m1 = html.match(/const\s+url\s*=\s*["']([^"']*\.m3u8[^"']*)["']/i) || html.match(/var\s+url\s*=\s*["']([^"']*\.m3u8[^"']*)["']/i);
     if (m1) return abs(m1[1]);
     /* 页面里任何位置的 .m3u8 直链 */
@@ -3311,7 +3311,7 @@ function reqOrigin(req) {
 }
 
 /* ---------- v1.5.55：TV 端 maccms 适配层 ----------
-   TVBox 壳对 type0 站会先要 ac=class 拿分类数组；厂长这类站 ac=class 直接返回影片列表
+   TVBox 壳对 type0 站会先要 ac=class 拿分类数组；示例站这类站 ac=class 直接返回影片列表
    （没有 class 数组）→ 壳认为没分类 → 页面一片空白。这里由本服务统一转成标准 maccms，
    顺便把权限（采集站/栏目）在每次请求里实时过滤。 */
 const TVBOX_CATS = new Map();
@@ -3542,7 +3542,7 @@ async function probeCatItems(station, catId, children) {
   for (const k of ids) {
     const qs = 'ac=videolist&t=' + encodeURIComponent(k) + '&pg=1';
     let j = await collectApiJson(station, qs, 3500).catch(() => null);
-    /* 偶发超时/空响应重试一次：否则一个抖动就会把真实有内容的分类误删（实测「厂长-电影片」踩过） */
+    /* 偶发超时/空响应重试一次：否则一个抖动就会把真实有内容的分类误删（实测「示例站-电影片」踩过） */
     if (!(j && j.list && j.list.length)) j = await collectApiJson(station, qs, 2500).catch(() => null);
     const arr = (j && j.list) || [];
     if (!arr.length) continue;
@@ -3960,7 +3960,7 @@ function parsePlay(v) {
 
 
 /* v72：采集站原始条目缓存。
-   很多采集站（典型：360zy）只开放「列表」接口，wd 搜索 / ids 精确取都是关的，
+   很多采集站（典型：示例站）只开放「列表」接口，wd 搜索 / ids 精确取都是关的，
    于是首页看着有卡片，点进去却报「暂无片源」。这里把每次列表拉取的原始条目按 vod_id 存一份，
    播放时直接用 id 从缓存里取原始条目解析播放地址，不再依赖站方开不开搜索。 */
 const COLLECT_RAW = new Map();   // stationId -> {t, map:{vod_id: raw}}，60 分钟 TTL
@@ -3997,7 +3997,7 @@ function normCollectName(s) {
     .replace(/第[一二三四五六七八九十0-9]+季|season\s*\d+/gi, '');
 }
 /* v1.5.10：从首页列表缓存里按片名精确找条目。
-   无水印这类站把 wd 搜索关了（返回纯文本「暂不支持搜索」），按名搜索必然扑空，
+   示例站这类站把 wd 搜索关了（返回纯文本「暂不支持搜索」），按名搜索必然扑空，
    这些站在聚合里永远缺席 → 换源面板就少了它们的线路。首页栏目拉列表时原始条目已进
    COLLECT_RAW 缓存，这里按名兜底把线路找回来。 */
 function collectRawByName(station, name) {
@@ -4114,7 +4114,7 @@ async function collectSearch(station, name) {
 
 const AGG_CACHE = new Map();   // 搜索名 -> {t, out}，5 分钟 TTL：重复搜索直接命中
 /* ---------- v1.5.11 采集线路显示名（后台可自定义） ----------
-   站长在后台把「厂长 · changzhangm3u8」这类又长又难看的线路名改成好记的短名。
+   站长在后台把「示例站 · examplem3u8」这类又长又难看的线路名改成好记的短名。
    匹配规则：先精确键「站名|线路原名」，再宽松键「线路原名」；都没配返回 ''（前端用默认拼名）。
    注入点在 /api/play 出口而不是 aggregatePlay 缓存里 —— 改后台设置立即生效，不用等缓存过期。 */
 function lineAliasOf(station, from) {
@@ -4147,7 +4147,7 @@ async function aggregatePlay(name, user, fresh) {
        无 user 时（预约后台巡检 / 未登录）按默认允许，不再有跨用户的全局停用概念。 */
     stations = stations.filter(st => stationAllowed(user, st.id));
     /* 并行搜所有采集站 + 官方接口（原来串行，两站最坏 18s），单站自带 9s 超时。
-       v1.5.10：搜索为空的站用 COLLECT_RAW 缓存按名兜底（无水印这类关 wd 搜索的站）。
+       v1.5.10：搜索为空的站用 COLLECT_RAW 缓存按名兜底（示例站这类关 wd 搜索的站）。
        v1.5.27e：搜索虽返回条目但全是「精简条目（无线路）」时，同样要补缓存里的完整条目，
        否则换源面板全是空线路、播放页据此误判「暂无片源」。 */
     const rs = await Promise.all(stations.map(st => collectSearch(st, name).catch(() => []).then(arr => {
@@ -5306,7 +5306,7 @@ function isLoopLocal(u) {
       } catch (e) {         res.writeHead(502); res.end('ts proxy error'); }
     }
 
-    /* 抽取网页播放页内嵌的真实视频直链（dytt 分享页 / 厂长播放页等）。
+    /* 抽取网页播放页内嵌的真实视频直链（example 分享页 / 示例站播放页等）。
        这类线路服务端返回的是「网页地址」而非视频直链，前端若直接塞 iframe 会导致 ART 为空，
        播放/暂停/倍速全部失效。这里把网页拉回来，用正则抽出内嵌的 m3u8/mp4 直链（相对地址补成绝对），
        前端拿到直链后用原生播放器播，ART 建起来，按钮全部生效。抽不到才回落 iframe 兜底。 */
@@ -5481,7 +5481,7 @@ function isLoopLocal(u) {
         const fetchT = (k, p) => collectApiJson(st, 'ac=videolist&t=' + encodeURIComponent(k) + '&pg=' + p, 4500)
           .then(j => (j && j.list) || []).catch(() => []);
         if (kids.length) {
-          /* 实测：360资源/电影天堂/牛牛/无水印 这类站 t=<一级分类id> 返回 0 条，
+          /* 实测：示例站/示例站/示例站/示例站 这类站 t=<一级分类id> 返回 0 条，
              只有 t=<子分类id> 才有内容 → 点一级分类时并发展开子分类再合并去重。 */
           const rs = await Promise.all(kids.slice(0, 3).map(k => fetchT(k, pg)));
           rs.forEach(take);

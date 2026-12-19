@@ -386,14 +386,14 @@ th{color:var(--muted);font-weight:600}
         </div>
       </div>
 
-      <!-- v1.5.11 线路显示名自定义：把「厂长 · changzhangm3u8」这类长名改成好记的短名 -->
+      <!-- v1.5.11 线路显示名自定义：把「示例站 · examplem3u8」这类长名改成好记的短名 -->
       <div class="field" style="border-top:1px dashed var(--line);padding-top:18px;margin-top:22px">
         <label>线路显示名自定义（播放页 / 换源面板显示的线路名称）</label>
         <div style="color:var(--muted);font-size:12px;line-height:1.7;margin-bottom:8px">
           每行一条，格式：<code>站名|线路原名=显示名</code>（只改这一个站的这条线路）或 <code>线路原名=显示名</code>（所有站里同名线路都改）。<br>
-          例：<code>厂长|changzhangm3u8=厂长高清</code>　<code>360zy=360资源</code>。不配置就显示默认的「站名 · 线路原名」。
+          例：<code>示例站|examplem3u8=示例站高清</code>　<code>示例站=示例站</code>。不配置就显示默认的「站名 · 线路原名」。
         </div>
-        <textarea id="lineAliasTxt" rows="5" placeholder="厂长|changzhangm3u8=厂长高清&#10;电影天堂|dyttm3u8=电影天堂高清&#10;360zy=360资源" style="width:100%;font-family:monospace;font-size:12.5px"></textarea>
+        <textarea id="lineAliasTxt" rows="5" placeholder="示例站|examplem3u8=示例站高清&#10;示例站|examplem3u8=示例站高清&#10;示例站=示例站" style="width:100%;font-family:monospace;font-size:12.5px"></textarea>
         <div style="margin-top:10px"><button class="btn primary" id="lineAliasSave">保存线路名称</button> <span id="lineAliasR" style="font-size:13px;color:var(--muted)"></span></div>
       </div>
 
