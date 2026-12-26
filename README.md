@@ -65,7 +65,7 @@ docker compose logs -f        # 看到 [aistream] listening on 0.0.0.0:8890 就�
 
 ### 飞牛 fnOS 安装包
 
-下载 [aistream-1.5.47.fpk](https://github.com/xiaolurenya/AIStream/releases/download/v1.5.47/aistream-1.5.47.fpk)，在「应用中心 → 设置 → 手动安装」里上传。安装向导里可以改访问端口，默认 8890；如果 8890 已经被别的程序占用，填一个没被占用的端口即可，桌面图标会跟着这个端口打开。
+下载最新版 [AIStream-1.5.88-all-Feiniu-NoDockerSock-AppCenter.fpk](https://github.com/xiaolurenya/AIStream/releases/download/v1.5.88/AIStream-1.5.88-all-Feiniu-NoDockerSock-AppCenter.fpk)，在「应用中心 → 设置 → 手动安装」里上传；也可下载同名普通版 FPK 本地安装。安装向导里可以改访问端口，默认 8890；如果 8890 已经被别的程序占用，填一个没被占用的端口即可，桌面图标会跟着这个端口打开。镜像为 amd64 + arm64 双架构，x86 与 ARM 机型均可安装。
 
 群晖用 Container Manager 新建项目，粘贴上面的 Compose 部署即可。
 
@@ -80,16 +80,26 @@ docker compose logs -f        # 看到 [aistream] listening on 0.0.0.0:8890 就�
 默认后台账号 `admin` / `admin123`，装完请立刻改密码。
 
 
-## 手机和电视客户端
+## 手机和电视客户端（新版 5.8.4）
 
-APP 不内置服务器地址，打开后填自己站点的地址、端口和账号密码就能连，凭证只存在手机本机。两个包用同一把签名，覆盖安装即可，不用先卸载。
+新版客户端基于 FongMi 衍生壳（包名 `com.dsmtv.app`），已完成改名、重签名与界面精简，**不内置任何服务器地址、站点或片源**。两个包用同一把签名，覆盖安装即可；从旧版（不同签名）升级请先卸载。
 
 | 客户端 | 下载 | 说明 |
 |---|---|---|
-| 手机 / 平板 | [AIStream-Native.apk](https://github.com/xiaolurenya/AIStream/releases/download/v1.5.39/AIStream-Native.apk) | Kotlin + ExoPlayer，触摸操作 |
-| 电视 / 盒子 | [AIStream-TV.apk](https://github.com/xiaolurenya/AIStream/releases/download/v1.5.39/AIStream-TV.apk) | 遥控器操作的界面，也支持触摸 |
+| 手机 / 平板 | [AIStream-Mobile-5.8.4.apk](https://github.com/xiaolurenya/AIStream/releases/download/v1.5.86/AIStream-Mobile-5.8.4.apk) | 触摸界面，配合后台设备码接入 |
+| 电视 / 盒子 | [AIStream-TV-5.8.4.apk](https://github.com/xiaolurenya/AIStream/releases/download/v1.5.86/AIStream-TV-5.8.4.apk) | 遥控器界面，支持设备码 / IP 绑定 |
 
-APP 当前版本是 v1.5.39，之后的版本只更新了网页端和飞牛安装包，APP 没有改动。历史版本和更新日志见 [Releases](https://github.com/xiaolurenya/AIStream/releases)。
+### 与新版后台对接（简要）
+
+1. 网页后台添加自己的采集站、配置用户与权限。
+2. 打开后台「TV 端」页面，每个用户会自动生成 5 位设备码，复制配置地址：
+   ```
+   https://你的域名/t/<设备码>.json
+   ```
+3. APP 打开「点播源设置 / 配置地址」，粘贴该地址并保存刷新即可。
+4. 后台权限（采集站使用/停用、IPTV 分组）每次请求实时计算，改完后台刷新一次电视配置即生效，不用重新输入地址。
+
+详细字段、权限优先级和常见问题见 [新版 APK 对接后台说明](docs/APK-对接后台.md)。历史版本见 [Releases](https://github.com/xiaolurenya/AIStream/releases)。
 
 ## 环境变量
 
@@ -113,7 +123,7 @@ APP 当前版本是 v1.5.39，之后的版本只更新了网页端和飞牛安�
 - **APP 播不出来**：先用浏览器试同一条目，浏览器也不行多半是媒体链接不可用。浏览器能播则检查后台「播放链路」是否为空，配一条再试。
 - **APP 提示签名不一致**：官方 Release 都是同一把密钥，出现这个提示说明装的不是官方版，卸载后装官方包即可。
 - **想用域名和 HTTPS**：反代到 8890 就行，站点本身不用配证书。
-- **飞牛安装包上传后提示解析错误**：确认下载文件是 10KB 左右的 `.fpk`，没有被浏览器改名成 `.zip`；GitHub 直连不稳定时换个网络重下。1.5.47 已针对安装解析做过修复。
+- **飞牛安装包上传后提示解析错误**：确认下载文件是 14KB 左右的 `.fpk`，没有被浏览器改名成 `.zip`；GitHub 直连不稳定时换个网络重下。1.5.88 为最新签名版，包名 `com.xiaolurenya.aistream`，属于全新应用，不与旧版覆盖升级。
 
 ## 反馈
 
