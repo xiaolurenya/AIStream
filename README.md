@@ -86,8 +86,8 @@ docker compose logs -f        # 看到 [aistream] listening on 0.0.0.0:8890 就�
 
 | 客户端 | 下载 | 说明 |
 |---|---|---|
-| 手机 / 平板 | [AIStream-Mobile-5.8.4.apk](https://github.com/xiaolurenya/AIStream/releases/download/v1.5.86/AIStream-Mobile-5.8.4.apk) | 触摸界面，配合后台设备码接入 |
-| 电视 / 盒子 | [AIStream-TV-5.8.4.apk](https://github.com/xiaolurenya/AIStream/releases/download/v1.5.86/AIStream-TV-5.8.4.apk) | 遥控器界面，支持设备码 / IP 绑定 |
+| 手机 / 平板 | [AIStream-Mobile-5.8.4.apk](https://github.com/xiaolurenya/AIStream/releases/download/v1.5.88/AIStream-Mobile-5.8.4.apk) | 触摸界面，配合后台设备码接入 |
+| 电视 / 盒子 | [AIStream-TV-5.8.4.apk](https://github.com/xiaolurenya/AIStream/releases/download/v1.5.88/AIStream-TV-5.8.4.apk) | 遥控器界面，支持设备码 / IP 绑定 |
 
 ### 与新版后台对接（简要）
 

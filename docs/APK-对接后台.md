@@ -126,6 +126,6 @@ TVBox 壳（AIStream TV / 手机端）
 ## 八、下载
 
 - GitHub Releases: https://github.com/xiaolurenya/AIStream/releases
-- 当前 APK 见 Release `v1.5.86` 资产：`AIStream-TV-5.8.4.apk`、`AIStream-Mobile-5.8.4.apk`
+- 当前 APK 见 Release `v1.5.88` 资产：`AIStream-TV-5.8.4.apk`、`AIStream-Mobile-5.8.4.apk`
 - 服务端镜像：`xiaoluya/aistream:1.5.88`（amd64 + arm64 双架构）
 - 飞牛安装包：Release `v1.5.88` 的 `AIStream-1.5.88-all-Feiniu-NoDockerSock-AppCenter.fpk`
